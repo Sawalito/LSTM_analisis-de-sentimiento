@@ -210,6 +210,35 @@ def curva_cnn():
     return h
 
 
+def identidad():
+    """¿Cuánto revelan los rasgos sobre QUIÉN habla? Exactitud para identificar al actor (24 clases) y el
+    género, con y sin normalización por hablante (5 folds estratificados por clip). Se guarda en caché."""
+    f = OUT / "identidad.json"
+    if f.exists():
+        return json.loads(f.read_text())
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.model_selection import StratifiedKFold, cross_val_score
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    from comun import CACHE, normalizar
+    meta = cargar(); actor = meta.actor.values; gen = (actor % 2 == 0).astype(int)
+    el = pd.read_csv(OUT / "elecciones.csv").query("regimen == 'transductiva'")
+    capa = int(el.capa.mode()[0])
+    z = np.load(CACHE / "wavlm_large.npz")
+    reps = {"descriptores": np.load(CACHE / "resumen.npz", allow_pickle=True)["X"],
+            "wavlm": z["voz_media"][:, capa].astype(np.float32)}
+    out = {"capa": capa}
+    for nom, X in reps.items():
+        for reg in ["ninguna", "transductiva"]:
+            Z = normalizar(X, actor, reg)
+            clf = make_pipeline(StandardScaler(), LogisticRegression(C=0.1, max_iter=3000))
+            cv = StratifiedKFold(5, shuffle=True, random_state=0)
+            out[f"{nom}_{reg}_actor"] = cross_val_score(clf, Z, actor, cv=cv, n_jobs=5).mean()
+            out[f"{nom}_{reg}_genero"] = cross_val_score(clf, Z, gen, cv=cv, n_jobs=5).mean()
+    f.write_text(json.dumps(out, indent=1))
+    return out
+
+
 def macros(s, piv, rec, aucs, best, esc, h):
     pct = lambda v: f"{v*100:.1f}"
     L = ["% Generado por scripts/figuras_final.py -- no editar a mano"]
@@ -244,6 +273,29 @@ def macros(s, piv, rec, aucs, best, esc, h):
     L += [rf"\newcommand{{\nParamCrnn}}{{{n_par:,}}}".replace(",", "\\,"),
           rf"\newcommand{{\cnnTrainFinal}}{{{pct(h.acc_train.iloc[-1])}}}",
           rf"\newcommand{{\cnnValMax}}{{{pct(h.acc_val.max())}}}"]
+    # ejemplos (scripts/ejemplos.py)
+    ej = pd.read_csv(OUT / "ejemplos.csv").set_index("caso")
+    for caso, pre in [("exito_normalizacion", "EjA"), ("exito_firma", "EjB"), ("mejora_valencia", "EjC"),
+                      ("mejora_confiado", "EjD")]:
+        r = ej.loc[caso]
+        for campo, v in [("Archivo", r.filename), ("Actor", int(r.actor)), ("Genero", r.genero), ("Real", r.real),
+                         ("Intensidad", r.intensidad), ("Base", r.pred_base), ("Sin", r.pred_sin),
+                         ("Mejor", r.pred_mejor), ("PBase", pct(r.p_real_base)), ("PSin", pct(r.p_real_sin)),
+                         ("PReal", pct(r.p_real_mejor)), ("PPred", pct(r.p_pred_mejor))]:
+            L.append(rf"\newcommand{{\{pre}{campo}}}{{{v}}}")
+    # Optuna (scripts/experimentos_red.py)
+    fo = OUT / "crnn_optuna_elegidas.csv"
+    if fo.exists():
+        o = pd.read_csv(fo)
+        L.append("\\newcommand{\\tablaOptuna}{%\n" + "\n".join(
+            f"{r.fold} & {r.lr:.1e} & {r.wd:.1e} & {int(r.filtros)} & {int(r.oculta)} & {r.drop:.2f} & "
+            f"{int(r.mascara)} & {r.suavizado:.1f} \\\\" for r in o.itertuples()) + "\n}")
+    # identidad del hablante en los rasgos
+    idt = identidad()
+    for k, v in idt.items():
+        if k != "capa":
+            L.append(rf"\newcommand{{\id{clave(k)}}}{{{pct(v)}}}")
+    L.append(rf"\newcommand{{\idCapa}}{{{idt['capa']}}}")
     (ROOT / "latex" / "resultados_final.tex").write_text("\n".join(L) + "\n")
 
 

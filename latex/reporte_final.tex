@@ -1,0 +1,382 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt}
+\definecolor{acento}{HTML}{1C5CAB}
+\hypersetup{colorlinks=true,linkcolor=acento,urlcolor=acento,citecolor=acento}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Reconocimiento de emociones en la voz}
+\fancyhead[R]{\small Entrega final}
+\fancyfoot[C]{\thepage}
+
+\input{resultados_eda}
+\input{resultados_final}
+
+\title{\textbf{Reconocimiento de emociones en la voz}\\[4pt]
+\large Entrega final: modelo, comparación, ejemplos y discusión (RAVDESS, habla)}
+\author{Saúl Rojas \and Karol Cisneros \and Mónica Gonzalez}
+\date{\today}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+\noindent Se clasifica la emoción (8 clases) en los \nClips{} clips de habla de RAVDESS con un protocolo
+estricto: validación cruzada anidada con 6 folds de 4 actores, de modo que cada actor se evalúa sin haber sido
+visto, y \emph{toda} elección de modelo e hiperparámetros se hace con validación interna por actor. La CNN de la
+referencia de Kaggle obtiene \accCnnTuned\,\%: convoluciona un vector aplanado sin eje temporal y memoriza.
+Reacomodar los mismos rasgos como secuencia para una red Conv1D+BiLSTM da \accCrnnFijo\,\%. Una SVM sobre 289
+descriptores llega a \accSvmResumen\,\% y, con normalización por hablante, a \accSvmResumenNorm\,\%. El mejor
+procedimiento usa representaciones congeladas de WavLM, cuya capa, modelo (Base+ o Large), pooling (solo
+sobre tramos con voz) y clasificador se eligen dentro de cada fold: \accSeleccionTransductiva\,\% de accuracy,
+F1 macro \foneSeleccionTransductiva{} y AUC macro \aucSeleccionTransductiva{} con normalización por hablante,
+y \accSeleccionNinguna\,\% (AUC \aucSeleccionNinguna) sin ella. Se presentan cuatro ejemplos concretos de
+aciertos y fallas y se discute que el error restante se concentra en emociones de igual activación y distinta
+valencia.
+\end{abstract}
+
+% =====================================================================
+\section{Problema y objetivos}
+El reconocimiento de emociones en la voz busca inferir el estado afectivo a partir de la señal acústica.
+Aquí es un problema de \textbf{clasificación multiclase}: la etiqueta es una de 8 categorías nominales
+(neutral, calma, alegría, tristeza, enojo, miedo, asco y sorpresa) y RAVDESS no ofrece valores continuos que
+permitan plantear una regresión.
+
+\paragraph{Objetivo general.} Reconocer la emoción de un clip de voz de una persona ausente del
+entrenamiento.
+
+\paragraph{Objetivos específicos.}
+\begin{enumerate}
+  \item Consumir el corpus desde Supabase sin copias locales permanentes.
+  \item Derivar del EDA las decisiones de preprocesamiento, rasgos y protocolo.
+  \item Entrenar y comparar clasificadores clásicos, redes neuronales y modelos preentrenados.
+  \item Evaluar con hablantes no vistos y sin fuga de datos.
+  \item Elegir todos los hiperparámetros con validación interna, nunca a mano ni con la prueba.
+  \item Explicar aciertos y fallas con ejemplos concretos y proponer mejoras.
+\end{enumerate}
+
+\paragraph{Métricas.} Accuracy; F1 macro (neutral tiene la mitad de clips); AUC macro uno contra el resto,
+que mide si la clase correcta recibe más puntaje que las demás sin depender de un umbral; y top-2. Todas se
+calculan en cada fold y se promedian, porque las puntuaciones de modelos distintos (un fold puede elegir una
+SVM y otro una regresión logística) no son comparables entre sí. Azar: 12.5\,\%.
+
+% =====================================================================
+\section{Datos}
+RAVDESS (Livingstone y Russo, 2018; CC BY-NC-SA 4.0) contiene \nClips{} grabaciones de habla actuada de
+\nActores{} actores (12 mujeres y 12 hombres): 2 frases en inglés, 8 emociones, 2 intensidades y 2
+repeticiones. Son archivos WAV de 48\,kHz (\tamanoMB\,MB, de \durMin{} a \durMax\,s) cuyas etiquetas están
+codificadas en el nombre. El audio está en un bucket de Supabase y los metadatos en una tabla PostgreSQL de
+solo lectura.
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}p{0.47\linewidth}p{0.47\linewidth}@{}}
+    \toprule
+    Hallazgo del EDA & Decisión que provocó \\
+    \midrule
+    Neutral tiene \nClipsNeutral{} clips y las demás \nClipsOtras & Reportar F1 macro \\
+    \fracSilencio\,\% de cada clip es silencio & Pooling solo sobre tramos con voz \\
+    La energía es el descriptor más discriminante ($\varepsilon^2=\kwTopEps$), pero ninguno separa las 8
+      clases & Modelos multivariados \\
+    Los atípicos de energía son emociones intensas & Conservarlos \\
+    El hablante y su género dominan el t-SNE (F0 mediana \foHombre{} contra \foMujer\,Hz) & Evaluar por actor
+      y normalizar por hablante \\
+    \bottomrule
+  \end{tabular}
+  \caption{Hallazgos del análisis exploratorio y decisiones de diseño asociadas.}
+\end{table}
+
+% =====================================================================
+\section{Metodología}
+
+\subsection{Protocolo de evaluación}
+Se usan 6 folds externos de 4 actores consecutivos (1--4, \dots, 21--24); cada actor aparece en prueba una
+sola vez. Dentro de cada fold, cualquier elección (hiperparámetros, capa, pooling, clasificador) se hace con
+\texttt{GroupKFold(5)} por actor sobre los 20 actores de entrenamiento, y el modelo elegido se mide una única
+vez en los 4 de prueba. La cifra principal corresponde a ese \emph{procedimiento} completo, fijado de antemano,
+y no al mejor de los modelos vistos en prueba. La aumentación y el escalado se ajustan solo con
+entrenamiento. El notebook de referencia, en cambio, aumenta antes de dividir y mezcla hablantes; con
+actores no vistos su CNN obtuvo entre 34.2\,\% y 43.3\,\% en dos corridas de la entrega anterior.
+
+\subsection{Representaciones}
+\begin{enumerate}
+  \item \textbf{Vector plano} (2376 valores): ZCR, RMS y 20 MFCC por cuadro (ventana de 2048 y salto de 512
+        muestras a 22\,050\,Hz; 108 cuadros de la ventana 0.6--3.1\,s), concatenados como en la referencia.
+  \item \textbf{289 descriptores}: media y desviación por clip de 40 MFCC, $\Delta$, $\Delta^2$, RMS, ZCR,
+        contraste espectral, croma, centroide y rolloff, más media, desviación y rango de log-F0.
+  \item \textbf{Secuencia} $22\times108$: los mismos 2376 valores como 22 canales a lo largo del tiempo.
+  \item \textbf{WavLM congelado} (Chen \emph{et al.}, 2022), Base+ (12 capas, 768 dimensiones) y Large (24
+        capas, 1024), preentrenados sin etiquetas con 94 mil horas de habla que no incluyen RAVDESS. Se
+        excluyeron a propósito modelos ajustados para emociones, que podrían haber visto este corpus. Por
+        clip y capa se calcula la media (o media y desviación) de los estados en el tiempo, sobre todo el
+        clip o solo sobre los cuadros con voz (máscara de \texttt{librosa.effects.split} con 30\,dB, el
+        umbral del EDA; el \fracSilencio\,\% de los cuadros resultó silencio).
+\end{enumerate}
+
+\subsection{Normalización por hablante}
+Cada rasgo se estandariza con estadísticas del propio actor, sin usar etiquetas de emoción:
+\begin{equation}
+  \tilde{x}_i = \frac{x_i - \mu_{\mathrm{actor}(i)}}{\sigma_{\mathrm{actor}(i)}}.
+\end{equation}
+Se evalúan tres escenarios: \emph{ninguna}; \emph{transductiva}, con los 60 clips de cada actor
+(equivale a disponer de audio sin etiquetar de la persona, con emociones balanceadas, lo que es un supuesto
+favorable); y \emph{calibración}, con solo 2 clips neutrales por actor (repetición 1 de cada frase), como si
+al usuario se le pidiera leer dos frases neutras. Con 2 clips la desviación no es estimable, así que solo se
+resta la media. Esos 2 clips se excluyen del puntaje de todos los modelos comparados en ese escenario.
+
+\subsection{Modelos y justificación de su diseño}
+\paragraph{CNN de la referencia.} Cinco bloques Conv1D--ReLU--BatchNorm--MaxPool y una capa densa de 512
+sobre el vector plano (656\,312 parámetros, 94\,\% en la densa). Se mantiene como línea base con sus
+resultados de la búsqueda original.
+
+\paragraph{SVM y regresión logística} sobre los 289 descriptores. Rejillas: $C\in\{10^{-4},\dots,1\}$ para la
+regresión logística (5 órdenes de magnitud, de casi constante a casi sin regularizar) y, para la SVM-RBF,
+$C\in\{1,3,10,30\}$ con $\gamma\in\{10^{-4},\dots,3\cdot10^{-3}\}$, centrada en $1/289\approx3.5\cdot10^{-3}$,
+el valor estándar con datos escalados.
+
+\paragraph{Conv1D + BiLSTM.} Sobre la secuencia: dos capas Conv1D (kernel 5, $\approx$115\,ms, del orden de una
+sílaba), una LSTM bidireccional que modela la prosodia de la frase, pooling de media y máximo en el tiempo
+(insensible a dónde empieza la voz) y una capa lineal; sin capa densa grande (\nParamCrnn{} parámetros en la
+configuración a priori). Se regulariza con \emph{time masking}, suavizado de etiquetas, AdamW y paro temprano
+con 4 actores de validación. Sus hiperparámetros se buscan con Optuna (TPE, 12 pruebas por fold) dentro de
+cada fold, en un espacio con rangos justificados (Tabla~\ref{tab:optuna}); la configuración a priori compite
+como primera prueba.
+
+\paragraph{WavLM + clasificador.} Selección en dos etapas dentro de cada fold: (1) la representación, entre
+2 modelos $\times$ 4 poolings $\times$ todas las capas, puntuada con regresión logística en su mejor
+$C\in\{10^{-3},10^{-2},10^{-1}\}$; (2) el clasificador sobre esa representación: regresión logística
+($C$ de $10^{-3}$ a 1), SVM-RBF ($C\in\{1,3,10,30\}$, $\gamma\in\{0.3,1,3\}/d$) o MLP de una capa (128 o 256
+unidades, $\alpha\in\{10^{-4},\dots,10^{-1}\}$). WavLM se usa congelado porque ajustar sus 95--300 millones de
+parámetros con 24 hablantes sobreajustaría; los clasificadores son simples porque hay unos 1000 ejemplos de
+entrenamiento para 768--2048 dimensiones.
+
+% =====================================================================
+\section{Resultados}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    Modelo & Accuracy (\%) & F1 & AUC & Top-2 (\%) & Gana a SVM \\
+    \midrule
+    \tablaModelos
+    \bottomrule
+  \end{tabular}
+  \caption{Resultados con actores no vistos (media $\pm$ desviación en 6 folds). ``Gana a SVM'': folds en que
+  el modelo supera a la SVM de 289 descriptores. La CNN y la LogReg sobre el vector plano provienen de la
+  búsqueda original, sin AUC.}
+  \label{tab:resultados}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\linewidth]{final_escalera}
+  \caption{Aporte de cada decisión, con los mismos folds en todos los pasos.}
+\end{figure}
+
+\subsection{Selección de hiperparámetros guiada por datos}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{final_curvas_capas}
+  \caption{Accuracy de validación interna por capa, modelo y pooling (media $\pm$ desviación de los 6 folds,
+  con normalización transductiva).}
+  \label{fig:capas}
+\end{figure}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}clllll@{}}
+    \toprule
+    Fold & Modelo & Pooling & Capa & Clasificador & Validación interna (\%) \\
+    \midrule
+    \tablaEleccionesTransductiva
+    \bottomrule
+  \end{tabular}
+  \caption{Elecciones de la validación interna en cada fold (normalización transductiva).}
+\end{table}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}crrrrrrr@{}}
+    \toprule
+    Fold & lr & wd & filtros & LSTM & dropout & máscara & suavizado \\
+    \midrule
+    \tablaOptuna
+    \bottomrule
+  \end{tabular}
+  \caption{Configuración de la Conv1D+BiLSTM elegida por Optuna en cada fold. Espacio: lr en
+  $[3\cdot10^{-4},3\cdot10^{-3}]$ (log), weight decay en $[10^{-4},10^{-1}]$ (log), filtros y unidades LSTM
+  en $\{32,64,128\}$, dropout en $[0.1,0.5]$, máscara temporal en $\{0,8,16,24\}$ cuadros, suavizado en
+  $\{0,0.1\}$.}
+  \label{tab:optuna}
+\end{table}
+
+\subsection{Normalización por hablante y escenarios de uso}
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}llrr@{}}
+    \toprule
+    Familia & Normalización & Accuracy (\%) & AUC \\
+    \midrule
+    \tablaEscenarios
+    \bottomrule
+  \end{tabular}
+  \caption{Los tres escenarios sobre los mismos 1392 clips (sin los 48 de calibración).}
+\end{table}
+Los rasgos identifican fuertemente al hablante: con una regresión logística, los descriptores reconocen al
+actor (24 opciones) en el \idDescriptoresNingunaActor\,\% de los casos y WavLM Large en el
+\idWavlmNingunaActor\,\%; tras normalizar, esa información desaparece (\idDescriptoresTransductivaActor\,\% y
+\idWavlmTransductivaActor\,\%). La normalización transductiva mejora todos los modelos. La calibración con 2
+clips neutrales ayuda poco a los descriptores y empeora a WavLM: con dos clips la referencia es ruidosa y
+sesga las predicciones hacia neutral.
+
+\subsection{Errores por clase y curvas ROC}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{final_confusion}
+  \caption{Matrices de confusión normalizadas por fila (predicciones fuera de fold).}
+\end{figure}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Emoción & Recall SVM (\%) & Recall mejor (\%) & AUC mejor \\
+    \midrule
+    \tablaRecall
+    \bottomrule
+  \end{tabular}
+  \caption{Recall por clase y AUC uno contra el resto del mejor modelo.}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.5\linewidth]{final_roc}
+  \caption{Curvas ROC uno contra el resto, con probabilidades fuera de fold de la variante con regresión
+  logística (comparables entre folds).}
+\end{figure}
+
+% =====================================================================
+\section{Ejemplos concretos}
+Los cuatro casos se eligieron con criterios fijos sobre predicciones fuera de fold
+(\texttt{scripts/ejemplos.py}). Para mostrar probabilidades reales se usa la variante con regresión
+logística de cada modelo: base (descriptores), WavLM sin normalizar y WavLM normalizado
+(\accWavlmElegidaLogregTransductiva\,\%, prácticamente igual a la selección completa).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{ejemplo_exito_normalizacion}
+  \caption{\textbf{Éxito por normalización.} \texttt{\EjAArchivo}, \EjAReal{} del actor \EjAActor{}
+  (\EjAGenero). Base: \EjABase; WavLM sin normalizar: \EjASin; con normalización: \EjAMejor{}
+  (\EjAPReal\,\%). Su manera de hablar en neutral se parecía a otras emociones de otros actores; respecto a su
+  propia voz, deja de hacerlo.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{ejemplo_exito_firma}
+  \caption{\textbf{Éxito por firma acústica.} \texttt{\EjBArchivo}, \EjBReal{} de intensidad
+  \EjBIntensidad{} del actor \EjBActor. Los tres modelos aciertan (mejor: \EjBPReal\,\%). Frase alargada, con
+  contornos de tono marcados y pausas: el asco fue la emoción más lenta en el EDA.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{ejemplo_mejora_valencia}
+  \caption{\textbf{Área de mejora: valencia.} \texttt{\EjCArchivo}, \EjCReal{} del actor \EjCActor. El mejor
+  modelo duda entre \EjCMejor{} (\EjCPPred\,\%) y \EjCReal{} (\EjCPReal\,\%): ambas tienen energía y tono
+  bajos, y la frase neutra no ofrece contexto. Sin normalizar, el modelo acertaba (\EjCPSin\,\%).}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{ejemplo_mejora_confiado}
+  \caption{\textbf{Área de mejora: error con mucha confianza.} \texttt{\EjDArchivo}, \EjDReal{} de la actriz
+  \EjDActor. El mejor modelo predice \EjDMejor{} con \EjDPPred\,\%. La entrega es atípica: una palabra, una
+  pausa de cerca de un segundo y el resto de la frase, un patrón ``quebrado'' que el modelo asocia a tristeza.
+  La SVM base acertaba (\EjDPBase\,\%), lo que sugiere combinar modelos con errores distintos.}
+\end{figure}
+
+% =====================================================================
+\section{Discusión}
+\subsection{Justificación de las decisiones}
+\begin{itemize}
+  \item \textbf{Evaluación por actor y anidada}: el hablante es el principal factor de confusión; el
+        protocolo evita la fuga y la elección de modelos con la prueba.
+  \item \textbf{Normalización por hablante}: los rasgos identifican al actor con más precisión que a la
+        emoción; normalizar mejora todos los modelos en los 6 folds.
+  \item \textbf{Secuencia en vez de vector plano}: la convolución necesita un eje temporal; la red corregida
+        pasa de \accCnnTuned\,\% a \accCrnnFijo\,\%.
+  \item \textbf{WavLM congelado y pooling sobre voz}: aporta conocimiento de miles de hablantes; el silencio
+        diluía la representación (Figura~\ref{fig:capas}).
+  \item \textbf{Capa, modelo y clasificador por validación interna}: nada se fijó a mano, y las elecciones
+        son estables entre folds.
+\end{itemize}
+
+\subsection{Éxitos y limitaciones}
+Las tres mayores ganancias vienen de traer conocimiento externo (WavLM), de quitar la identidad del hablante
+y de representar solo la voz. Las limitaciones son: 24 actores, voz actuada, dos frases y un idioma; la
+confusión de valencia entre emociones de igual activación (tristeza, calma y neutral; alegría y sorpresa); la
+dependencia de la mejor cifra respecto a contar con audio sin etiquetar del hablante (con dos clips neutrales
+no ayuda); una varianza entre folds de 4 a 8 puntos; y, en Optuna, un objetivo medido con solo 4 actores de
+validación.
+
+\section{Conclusiones}
+\begin{enumerate}
+  \item El problema es de clasificación multiclase y se evaluó siempre con hablantes no vistos y selección
+        anidada.
+  \item La CNN de la referencia falla por su entrada aplanada; con la secuencia bien formada la red llega a
+        \accCrnnFijo\,\% y a \accCrnnFijoNorm\,\% normalizada.
+  \item La normalización por hablante es la mejora más general.
+  \item El mejor procedimiento (WavLM, con todo elegido por validación interna) obtiene
+        \accSeleccionTransductiva\,$\pm$\,\sdSeleccionTransductiva\,\% de accuracy, F1 macro
+        \foneSeleccionTransductiva{} y AUC \aucSeleccionTransductiva; sin normalizar,
+        \accSeleccionNinguna\,\%.
+  \item El error restante es de valencia, no de activación.
+\end{enumerate}
+
+\section{Siguientes pasos}
+Ajuste fino parcial de WavLM Large con GPU; prueba entre corpus (SAVEE, CREMA-D) sin reentrenar; calibración
+con más audio neutral; combinación ponderada de capas; y modelado separado de activación y valencia.
+
+\section*{Reproducibilidad}
+Scripts en \texttt{scripts/}: \texttt{tune\_hyperparams.py} (características y CNN),
+\texttt{modelos\_clasicos.py}, \texttt{wavlm\_embeddings.py}, \texttt{wavlm\_clasificadores.py},
+\texttt{experimentos\_red.py}, \texttt{ejemplos.py} y \texttt{figuras\_final.py}. Resultados por fold y
+predicciones fuera de fold en \texttt{resultados\_final/}; todas las cifras del texto provienen de
+\texttt{latex/resultados\_final.tex}.
+
+\section*{Referencias}
+\begin{itemize}
+  \item S.~R. Livingstone y F.~A. Russo (2018). The Ryerson Audio-Visual Database of Emotional Speech and
+        Song (RAVDESS). \emph{PLoS ONE} 13(5): e0196391.
+  \item S.~Chen \emph{et al.} (2022). WavLM: Large-scale self-supervised pre-training for full stack speech
+        processing. \emph{IEEE Journal of Selected Topics in Signal Processing} 16(6).
+  \item T.~Akiba \emph{et al.} (2019). Optuna: A next-generation hyperparameter optimization framework.
+        \emph{Proc.\ KDD}.
+  \item D.~S. Park \emph{et al.} (2019). SpecAugment. \emph{Proc.\ Interspeech}.
+  \item S.~Hochreiter y J.~Schmidhuber (1997). Long short-term memory. \emph{Neural Computation} 9(8).
+  \item F.~Pedregosa \emph{et al.} (2011). Scikit-learn. \emph{JMLR} 12.
+  \item B.~McFee \emph{et al.} (2015). librosa. \emph{Proc.\ SciPy}.
+\end{itemize}
+
+\end{document}
