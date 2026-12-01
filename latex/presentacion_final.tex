@@ -65,6 +65,7 @@
       \begin{enumerate}\setcounter{enumi}{5}
         \item Resultados y comparación
         \item Ejemplos concretos: éxitos y fallas
+        \item Sugerencias implementadas
         \item Discusión: decisiones, éxitos, limitaciones
         \item Conclusiones y siguientes pasos
       \end{enumerate}
@@ -300,6 +301,19 @@
   \end{columns}
 \end{frame}
 
+\begin{frame}{Red: configuración a priori y por qué cada valor}
+  \centering\footnotesize
+  \begin{tabular}{@{}lcp{0.52\linewidth}@{}}
+    \toprule
+    Hiperparámetro & Valor & Justificación \\
+    \midrule
+    \tablaRedApriori
+    \bottomrule
+  \end{tabular}\\[0.5em]
+  \raggedright\nota{Se fijaron antes de ver resultados de prueba. Después compitieron contra la búsqueda Optuna
+  (siguiente diapositiva), que no logró superarlos.}
+\end{frame}
+
 \begin{frame}{Red: resultados, ablación y búsqueda de hiperparámetros}
   \begin{columns}[T]
     \begin{column}{0.46\textwidth}
@@ -383,28 +397,23 @@
 \end{frame}
 
 \begin{frame}{Qué eligió la validación interna en cada fold}
-  \begin{columns}[T]
-    \begin{column}{0.58\textwidth}
-      \scriptsize
-      \begin{tabular}{@{}clllll@{}}
-        \toprule
-        Fold & Modelo & Pooling & Capa & Clasif. & Interna \\
-        \midrule
-        \tablaEleccionesTransductiva
-        \bottomrule
-      \end{tabular}\\[0.3em]
-      \nota{Régimen con normalización transductiva. ``Interna'': accuracy de validación (\%).}
-    \end{column}
-    \begin{column}{0.4\textwidth}
-      \footnotesize
-      \begin{itemize}
-        \item \textbf{Estable}: en los 18 folds (3 regímenes) ganan Large y el pooling sobre voz, con capas
-              intermedias (7 a 12 de 24).
-        \item El clasificador cambia entre LogReg y SVM: en este espacio la frontera es casi lineal.
-        \item La estabilidad entre folds indica que la elección no es suerte de un fold.
-      \end{itemize}
-    \end{column}
-  \end{columns}
+  \centering\scriptsize
+  \begin{tabular}{@{}cllllll@{}}
+    \toprule
+    Fold & Modelo & Pooling & Capa & Clasificador & Hiperparámetros & Interna (\%) \\
+    \midrule
+    \tablaEleccionesTransductiva
+    \bottomrule
+  \end{tabular}\\[0.3em]
+  \raggedright\nota{Régimen con normalización transductiva. $d$: dimensión de la representación (1024 con media; 2048 con media+desv.).
+  ``Interna'': accuracy de validación interna.}\\[0.4em]
+  \footnotesize
+  \begin{itemize}
+    \item \textbf{Estable}: en los 18 folds (3 regímenes) ganan Large y el pooling sobre voz, con capas
+          intermedias (7 a 12 de 24).
+    \item El clasificador alterna entre LogReg y SVM con regularización parecida entre folds (y el
+          $\gamma$ más pequeño de la rejilla): en este espacio la frontera es casi lineal.
+  \end{itemize}
 \end{frame}
 
 \begin{frame}{Normalización por hablante: por qué funciona}
@@ -602,6 +611,129 @@
   (\EjDPBase\por): los modelos se equivocan en cosas distintas.
 \end{frame}
 
+% ===================================================================== SUGERENCIAS
+\section{Sugerencias implementadas}
+\begin{frame}{Sugerencias de la entrega anterior: cuáles se implementaron}
+  \small
+  \begin{tabular}{@{}p{0.36\linewidth}p{0.13\linewidth}p{0.43\linewidth}@{}}
+    \toprule
+    Sugerencia & Estado & Resultado \\
+    \midrule
+    Calibrar con más audio de la persona & Hecha & Con 16 clips sin etiquetar ya supera a no normalizar \\
+    Combinar capas con pesos aprendidos & Hecha & Empata con elegir una capa \\
+    Probar en otro corpus sin reentrenar & Hecha & SAVEE: gran caída por cambio de dominio \\
+    Separar activación y valencia & Analizada & Activación casi resuelta; 2 de cada 3 errores son de valencia \\
+    Representaciones preentrenadas & Hecha & WavLM es el mejor modelo \\
+    Pooling solo sobre la voz (EDA) & Hecha & Gana en los 18 folds \\
+    Ajuste fino de WavLM & Pendiente & Requiere GPU (95--300 M parámetros) \\
+    Entrenar con más corpus & Pendiente & Requiere armonizar etiquetas y protocolo \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{¿Cuánto audio sin etiquetar de una persona nueva hace falta?}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \includegraphics[width=\linewidth]{final_calibracion}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Cada actor de prueba se normaliza con $n$ clips suyos al azar, de cualquier emoción y sin
+              etiquetas; esos clips no se puntúan. 10 repeticiones.
+        \item Configuración por fold: la que eligió la validación interna (nada nuevo con la prueba).
+        \item Solo restando la media: \calMediaDos\por{} con 2 clips, \calMediaOcho\por{} con 8,
+              \textbf{\calMediaDieciseis\por{} con 16} y \calMediaSesenta\por{} con 60, contra
+              \calSin\por{} sin normalizar.
+        \item Dividir entre la desviación con 2 clips es inestable (\calZDos\por).
+      \end{itemize}
+      \nota{Conclusión práctica: pedir unos 16 clips (aprox.\ un minuto de audio) antes de clasificar.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Combinar capas con pesos aprendidos (estilo SUPERB)}
+  \begin{columns}[c]
+    \begin{column}{0.54\textwidth}
+      \includegraphics[width=\linewidth]{final_pesos_capas}\\
+      \nota{Peso medio de cada capa en los 6 folds (con normalización); la línea es el peso uniforme.}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Representación = $\sum_l \mathrm{softmax}(a)_l\, h_l$, aprendida junto con un clasificador
+              lineal. Weight decay y épocas por validación interna.
+        \item Sin normalizar: \accCapasPonderadasNinguna\por{} (AUC \aucCapasPonderadasNinguna) contra
+              \accSeleccionNinguna\por{} de elegir una capa.
+        \item Con normalización: \accCapasPonderadasTransductiva\por{} (AUC
+              \aucCapasPonderadasTransductiva) contra \accSeleccionTransductiva\por.
+        \item \textbf{Empate}: gana a la selección de una capa en \ganaCapasVsSelTransductiva{} de 6 folds
+              (con norm.) y \ganaCapasVsSelNinguna{} de 6 (sin norm.). La cifra principal sigue siendo la del
+              procedimiento fijado de antemano.
+        \item Los pesos se concentran en las mismas capas intermedias que eligió la validación.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Otro corpus sin reentrenar: SAVEE}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \textbf{SAVEE}: 480 clips, 4 hablantes británicos, 7 emociones (sin calma), frases y micrófono
+      distintos. Se entrena con RAVDESS sin calma (7 clases, azar 14.3\por); capa y $C$ por validación por
+      actor en RAVDESS. Nada se elige con SAVEE.\\[0.5em]
+      \begin{tabular}{@{}lrr@{}}
+        \toprule
+        Evaluación & Sin norm. & Con norm. \\
+        \midrule
+        RAVDESS (6 folds) & \ecRavdessSinAcc\por & \ecRavdessNormAcc\por \\
+        SAVEE & \ecSaveeSinAcc\por & \ecSaveeNormAcc\por \\
+        \quad AUC en SAVEE & \ecSaveeSinAuc & \ecSaveeNormAuc \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item La accuracy cae a la mitad: \textbf{lo aprendido depende del corpus} (acento, frases, forma de
+              actuar de cada base de datos).
+        \item El AUC se mantiene alto: el modelo sigue ordenando bien las emociones, pero sus fronteras no
+              se trasladan.
+        \item Es la limitación más importante para un uso real; la solución es entrenar con varios corpus.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{¿Los errores restantes son de activación o de valencia?}
+  \small
+  Grupos de activación tomados del EDA: las 4 emociones de mayor energía mediana (\actAlta) y las 4 de
+  menor (\actBaja).\\[0.6em]
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Mejor modelo}
+        \begin{itemize}
+          \item Acierta el nivel de activación en el \textbf{\accActivacion\por} de los clips.
+          \item De sus \nErrores{} errores, el \textbf{\errMismaActivacion\por} se queda dentro del mismo
+                grupo de activación.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item El modelo casi nunca confunde una emoción intensa con una tranquila; dos de cada tres
+              errores son confundir \emph{cuál} emoción de igual activación es.
+        \item El otro tercio sí cruza de grupo: sobre todo tristeza $\leftrightarrow$ miedo (como el
+              ejemplo 4) y enojo $\to$ asco, casi siempre con intensidad normal.
+        \item Mejorar exige pistas de valencia (calidad de voz, micro-entonación, contexto), no más
+              energía o tono.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
 % ===================================================================== DISCUSIÓN
 \section{Discusión}
 \begin{frame}{Cómo justificamos las decisiones de diseño}
@@ -674,13 +806,13 @@
     \toprule
     & Propuesta & Por qué \\
     \midrule
-    1 & Ajuste fino parcial de WavLM Large (últimas capas) con GPU & Hoy está congelado; ajustar pocas capas
-      con regularización puede adaptar la representación \\
-    2 & Prueba entre corpus (SAVEE, CREMA-D) sin reentrenar & Medir la caída por cambio de acento,
-      micrófono y frases \\
-    3 & Calibración con más audio neutral (4--8 clips) & Dos clips no alcanzan; medir cuántos hacen falta \\
-    4 & Promedio ponderado de capas aprendido & Combinar capas en vez de elegir una \\
-    5 & Modelar activación y valencia por separado & El error restante es de valencia \\
+    1 & Entrenar con varios corpus (RAVDESS, SAVEE, CREMA-D), evaluando por hablante y por corpus &
+      La prueba en SAVEE mostró que lo aprendido depende del corpus \\
+    2 & Ajuste fino parcial de WavLM Large con GPU & Hoy está congelado; ajustar pocas capas puede adaptar
+      la representación \\
+    3 & Calibración de 16 clips como paso del sistema & Con 16 clips sin etiquetar ya mejora sobre no
+      normalizar \\
+    4 & Rasgos de valencia (calidad de voz, micro-prosodia) & La mayor parte del error restante es de valencia \\
     \bottomrule
   \end{tabular}
 \end{frame}
@@ -696,6 +828,8 @@
     Embeddings de WavLM & \texttt{wavlm\_embeddings.py base|large} \\
     Selección anidada sobre WavLM & \texttt{wavlm\_clasificadores.py} \\
     Red Conv1D+BiLSTM y Optuna & \texttt{experimentos\_red.py} \\
+    Sugerencias implementadas & \texttt{calibracion\_pocos\_clips.py}, \texttt{capas\_ponderadas.py}, \\
+    & \texttt{entre\_corpus.py extraer|evaluar} \\
     Ejemplos & \texttt{ejemplos.py} \\
     Figuras y cifras & \texttt{figuras\_final.py} \\
     \bottomrule

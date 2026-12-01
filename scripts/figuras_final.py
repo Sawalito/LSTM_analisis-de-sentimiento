@@ -40,6 +40,8 @@ NOMBRES = {
     "seleccion_ninguna": "WavLM, selección anidada",
     "seleccion_transductiva": "WavLM + norm., selección anidada",
     "wavlm_ensamble_base_large_transductiva": "WavLM Base+ y Large promediados + norm.",
+    "capas_ponderadas_ninguna": "WavLM Large, capas ponderadas",
+    "capas_ponderadas_transductiva": "WavLM Large, capas ponderadas + norm.",
 }
 
 
@@ -239,6 +241,67 @@ def identidad():
     return out
 
 
+def activacion(best):
+    """Sugerencia 5: ¿los errores restantes son de activación o de valencia? Grupos de activación tomados
+    del EDA: las 4 emociones con mayor energía RMS mediana (alta) contra las 4 con menor (baja)."""
+    d = pd.read_csv(ROOT / "data" / "ravdess_descriptores.csv")
+    med = d.groupby("emotion").rms_media.median()
+    orden = ["neutral", "calm", "happy", "sad", "angry", "fearful", "disgust", "surprised"]
+    alta = set(med.sort_values().index[4:])
+    grupo = np.array([1 if e in alta else 0 for e in orden])
+    y = cargar().emocion.values
+    pred = np.load(OUT / "oof" / f"{best}.npz")["pred"]
+    err = pred != y
+    misma = grupo[pred[err]] == grupo[y[err]]
+    return {"alta": [ES[orden.index(e)] for e in orden if e in alta],
+            "baja": [ES[orden.index(e)] for e in orden if e not in alta],
+            "acc_activacion": float((grupo[pred] == grupo[y]).mean()),
+            "errores_misma": float(misma.mean()), "n_errores": int(err.sum())}
+
+
+def calibracion_fig():
+    f = OUT / "calibracion_pocos_clips.csv"
+    if not f.exists():
+        return None
+    d = pd.read_csv(f)
+    r = d.groupby(["estadistico", "n", "fold"])[["acc", "acc_sin_normalizar"]].mean().groupby(["estadistico", "n"]).mean()
+    fig, ax = plt.subplots(figsize=(6.6, 3.3))
+    for j, (stat, et) in enumerate([("media", "restar la media"), ("z", "media y desviación")]):
+        g = r.loc[stat]
+        ax.plot(g.index, g.acc * 100, marker="o", ms=5, lw=2, color=[BLUE, ORANGE][j], label=f"normalizar: {et}")
+    base = r.loc["media"].acc_sin_normalizar.mean() * 100
+    ax.axhline(base, color=INK2, ls="--", lw=1)
+    ax.text(60, base - 3, f"sin normalizar ({base:.1f} %)", fontsize=8.5, color=INK2, ha="right")
+    ax.set_xscale("log", base=2); ax.set_xticks([2, 4, 8, 16, 30, 60], ["2", "4", "8", "16", "30", "60"])
+    ax.set_xlabel("clips sin etiquetar del hablante nuevo"); ax.set_ylabel("accuracy (%)"); ax.set_ylim(15, 95)
+    ax.legend(frameon=False, fontsize=8.5, loc="lower right")
+    save(fig, "calibracion")
+    return r
+
+
+def pesos_fig():
+    f = OUT / "pesos_capas.csv"
+    if not f.exists():
+        return
+    d = pd.read_csv(f).query("regimen == 'transductiva'")
+    g = d.groupby("capa").peso
+    fig, ax = plt.subplots(figsize=(6.6, 2.8))
+    ax.bar(g.mean().index, g.mean() * 100, yerr=g.std() * 100, color=BLUE, width=0.7,
+           error_kw={"ecolor": INK2, "elinewidth": 1, "capsize": 2})
+    ax.axhline(100 / d.capa.nunique(), color=INK2, ls="--", lw=1)
+    ax.set_xlabel("capa de WavLM Large"); ax.set_ylabel("peso aprendido (%)"); ax.grid(axis="x", visible=False)
+    save(fig, "pesos_capas")
+
+
+def hiper(r):
+    """Hiperparámetros del clasificador elegido en un fold, en texto para la tabla."""
+    if r.clasificador == "logreg":
+        return f"$C={r.C:g}$"
+    if r.clasificador == "svm":
+        return f"$C={r.C:g}$, $\\gamma={r.gamma_x_d:g}/d$"
+    return f"$h={int(r.oculta)}$, $\\alpha={r.alpha:g}$"
+
+
 def macros(s, piv, rec, aucs, best, esc, h):
     pct = lambda v: f"{v*100:.1f}"
     L = ["% Generado por scripts/figuras_final.py -- no editar a mano"]
@@ -268,7 +331,19 @@ def macros(s, piv, rec, aucs, best, esc, h):
         L.append(f"\\newcommand{{\\tablaElecciones{clave(reg)}}}{{%\n" + "\n".join(
             f"{r.fold} & {'Large' if r.modelo_base == 'large' else 'Base+'} & "
             f"{r.pooling.replace('_', ', ').replace('mediadesv', 'media+desv.')} & {r.capa} & {r.clasificador} & "
-            f"{pct(r.cv)} \\\\" for r in g.itertuples()) + "\n}")
+            f"{hiper(r)} & {pct(r.cv)} \\\\" for r in g.itertuples()) + "\n}")
+    # configuración a priori de la red (valores leídos del código) y su justificación
+    from experimentos_red import EPOCAS, FIJO, LOTE, PACIENCIA
+    razones = [
+        ("Tasa de aprendizaje (pico OneCycle)", f"{FIJO['lr']:.0e}", "valor habitual con AdamW en redes conv/LSTM pequeñas; OneCycle la sube y la baja"),
+        ("Weight decay (AdamW)", f"{FIJO['wd']:.0e}", "regularización fuerte: hay pocos hablantes y la CNN memorizaba"),
+        ("Filtros conv. / unidades LSTM", f"{FIJO['filtros']} / {FIJO['oculta']}", "capacidad moderada para $\\approx$960 clips de entrenamiento por fold"),
+        ("Dropout antes de la salida", f"{FIJO['drop']}", "valor estándar entre 0.2 y 0.5"),
+        ("Time masking (máx. cuadros)", f"{FIJO['mascara']}", "16 cuadros $\\approx$ 370 ms, menos que una palabra (SpecAugment)"),
+        ("Suavizado de etiquetas", f"{FIJO['suavizado']}", "evita confianza excesiva con clases parecidas"),
+        ("Épocas / paciencia / lote", f"{EPOCAS} / {PACIENCIA} / {LOTE}", "el paro temprano con 4 actores de validación decide cuándo parar"),
+    ]
+    L.append("\\newcommand{\\tablaRedApriori}{%\n" + "\n".join(f"{a} & {v} & {j} \\\\" for a, v, j in razones) + "\n}")
     n_par = json.loads((OUT / "crnn_parametros.json").read_text())["fijo"] if (OUT / "crnn_parametros.json").exists() else 0
     L += [rf"\newcommand{{\nParamCrnn}}{{{n_par:,}}}".replace(",", "\\,"),
           rf"\newcommand{{\cnnTrainFinal}}{{{pct(h.acc_train.iloc[-1])}}}",
@@ -296,6 +371,29 @@ def macros(s, piv, rec, aucs, best, esc, h):
         if k != "capa":
             L.append(rf"\newcommand{{\id{clave(k)}}}{{{pct(v)}}}")
     L.append(rf"\newcommand{{\idCapa}}{{{idt['capa']}}}")
+    # sugerencias implementadas
+    act = activacion("seleccion_transductiva")
+    L += [rf"\newcommand{{\actAlta}}{{{', '.join(act['alta'])}}}", rf"\newcommand{{\actBaja}}{{{', '.join(act['baja'])}}}",
+          rf"\newcommand{{\accActivacion}}{{{pct(act['acc_activacion'])}}}",
+          rf"\newcommand{{\errMismaActivacion}}{{{pct(act['errores_misma'])}}}",
+          rf"\newcommand{{\nErrores}}{{{act['n_errores']}}}"]
+    cal = calibracion_fig()
+    if cal is not None:
+        for (stat, n), r in cal.iterrows():
+            L.append(rf"\newcommand{{\cal{'Media' if stat == 'media' else 'Z'}{ {2:'Dos',4:'Cuatro',8:'Ocho',16:'Dieciseis',30:'Treinta',60:'Sesenta'}[n]}}}{{{pct(r.acc)}}}")
+        L.append(rf"\newcommand{{\calSin}}{{{pct(cal.loc['media'].acc_sin_normalizar.mean())}}}")
+    pesos_fig()
+    for reg in ["ninguna", "transductiva"]:       # capas ponderadas contra elegir una capa, fold a fold
+        a_, b_ = f"capas_ponderadas_{reg}", f"seleccion_{reg}"
+        if a_ in piv:
+            L.append(rf"\newcommand{{\ganaCapasVsSel{clave(reg)}}}{{{int((piv[a_] > piv[b_]).sum())}}}")
+    fe = OUT / "entre_corpus.csv"
+    if fe.exists():
+        e = pd.read_csv(fe)
+        for r in e.itertuples():
+            k = ("Ravdess" if r.evaluacion.startswith("RAVDESS") else "Savee") + ("Norm" if r.regimen == "transductiva" else "Sin")
+            L += [rf"\newcommand{{\ec{k}Acc}}{{{pct(r.accuracy)}}}", rf"\newcommand{{\ec{k}Auc}}{{{r.auc_macro:.3f}}}",
+                  rf"\newcommand{{\ec{k}Fone}}{{{r.f1_macro:.3f}}}", rf"\newcommand{{\ec{k}Sd}}{{{pct(r.sd)}}}"]
     (ROOT / "latex" / "resultados_final.tex").write_text("\n".join(L) + "\n")
 
 

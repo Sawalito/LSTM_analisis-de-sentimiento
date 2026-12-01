@@ -19,6 +19,18 @@ EDA y modelo de clasificación de emociones sobre el subconjunto de **habla** de
 | SVM sobre 289 descriptores (base) | 51.6 ± 6.2 % | 0.500 | 0.864 |
 | CNN Conv1D de la referencia (vector plano) | 39.2 ± 4.3 % | 0.377 | — |
 
+Sugerencias implementadas (mismos 6 folds por actor):
+
+- **Calibración con pocos clips** (`calibracion_pocos_clips.py`): normalizando al hablante nuevo con n clips sin
+  etiquetar (restando la media), 70.9 % con 2, 83.7 % con 8, 86.0 % con 16 y 87.7 % con 60, contra 82.8 % sin
+  normalizar.
+- **Capas ponderadas** (`capas_ponderadas.py`): 89.0 % con normalización y 83.4 % sin ella; empata con elegir
+  una capa (gana en 2 y 4 de 6 folds).
+- **Otro corpus sin reentrenar** (`entre_corpus.py`, SAVEE, 7 clases): 50.0 % (AUC 0.869) frente a 84.9 % dentro
+  de RAVDESS; lo aprendido depende del corpus.
+- **Activación contra valencia**: el nivel de activación se acierta en el 96.0 % de los clips; 2 de cada 3
+  errores quedan dentro del mismo nivel de activación.
+
 Orden de ejecución (requiere `.env` con `SUPABASE_URL` y `SUPABASE_KEY`):
 
 ```bash
@@ -27,6 +39,8 @@ Orden de ejecución (requiere `.env` con `SUPABASE_URL` y `SUPABASE_KEY`):
 .venv/bin/python scripts/wavlm_embeddings.py base && .venv/bin/python scripts/wavlm_embeddings.py large
 .venv/bin/python scripts/wavlm_clasificadores.py
 .venv/bin/python scripts/experimentos_red.py
+.venv/bin/python scripts/calibracion_pocos_clips.py && .venv/bin/python scripts/capas_ponderadas.py
+.venv/bin/python scripts/entre_corpus.py extraer && .venv/bin/python scripts/entre_corpus.py evaluar   # descarga SAVEE con kagglehub
 .venv/bin/python scripts/ejemplos.py && .venv/bin/python scripts/figuras_final.py
 cd latex && latexmk -pdf presentacion_final.tex reporte_final.tex
 ```

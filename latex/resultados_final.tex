@@ -1,4 +1,16 @@
 % Generado por scripts/figuras_final.py -- no editar a mano
+\newcommand{\accCapasPonderadasNinguna}{83.4}
+\newcommand{\sdCapasPonderadasNinguna}{5.2}
+\newcommand{\foneCapasPonderadasNinguna}{0.827}
+\newcommand{\ganaCapasPonderadasNinguna}{6}
+\newcommand{\aucCapasPonderadasNinguna}{0.980}
+\newcommand{\toptwoCapasPonderadasNinguna}{94.0}
+\newcommand{\accCapasPonderadasTransductiva}{89.0}
+\newcommand{\sdCapasPonderadasTransductiva}{4.1}
+\newcommand{\foneCapasPonderadasTransductiva}{0.889}
+\newcommand{\ganaCapasPonderadasTransductiva}{6}
+\newcommand{\aucCapasPonderadasTransductiva}{0.991}
+\newcommand{\toptwoCapasPonderadasTransductiva}{97.4}
 \newcommand{\accCnnTuned}{39.2}
 \newcommand{\sdCnnTuned}{4.3}
 \newcommand{\foneCnnTuned}{0.377}
@@ -308,8 +320,10 @@
 \newcommand{\aucWavlmLargeVozMediadesvLogregTransductiva}{0.989}
 \newcommand{\toptwoWavlmLargeVozMediadesvLogregTransductiva}{96.5}
 \newcommand{\tablaModelos}{%
+WavLM Large, capas ponderadas + norm. & 89.0 $\pm$ 4.1 & 0.889 & 0.991 & 97.4 & 6/6 \\
 WavLM Base+ y Large promediados + norm. & 88.5 $\pm$ 5.4 & 0.881 & 0.989 & 97.2 & 6/6 \\
 WavLM + norm., selección anidada & 88.4 $\pm$ 5.1 & 0.879 & 0.987 & 96.7 & 6/6 \\
+WavLM Large, capas ponderadas & 83.4 $\pm$ 5.2 & 0.827 & 0.980 & 94.0 & 6/6 \\
 WavLM, selección anidada & 82.8 $\pm$ 6.2 & 0.822 & 0.979 & 93.4 & 6/6 \\
 Conv1D+BiLSTM + norm. & 62.2 $\pm$ 3.7 & 0.613 & 0.916 & 80.8 & 6/6 \\
 SVM, 289 descr. + norm. & 60.3 $\pm$ 6.1 & 0.590 & 0.897 & 80.6 & 6/6 \\
@@ -340,28 +354,37 @@ WavLM, selección & calibración (2 clips neutrales) & 80.5 $\pm$ 6.7 & 0.970 \\
 WavLM, selección & transductiva (60 clips) & 88.7 $\pm$ 5.0 & 0.987 \\
 }
 \newcommand{\tablaEleccionesCalibracion}{%
-1 & Large & voz, media & 10 & svm & 81.3 \\
-2 & Large & voz, media & 10 & logreg & 80.1 \\
-3 & Large & voz, media & 10 & svm & 81.3 \\
-4 & Large & voz, media & 9 & svm & 81.4 \\
-5 & Large & voz, media & 9 & svm & 85.4 \\
-6 & Large & voz, media & 12 & logreg & 82.7 \\
+1 & Large & voz, media & 10 & svm & $C=3$, $\gamma=0.3/d$ & 81.3 \\
+2 & Large & voz, media & 10 & logreg & $C=0.03$ & 80.1 \\
+3 & Large & voz, media & 10 & svm & $C=3$, $\gamma=0.3/d$ & 81.3 \\
+4 & Large & voz, media & 9 & svm & $C=10$, $\gamma=0.3/d$ & 81.4 \\
+5 & Large & voz, media & 9 & svm & $C=3$, $\gamma=0.3/d$ & 85.4 \\
+6 & Large & voz, media & 12 & logreg & $C=0.003$ & 82.7 \\
 }
 \newcommand{\tablaEleccionesNinguna}{%
-1 & Large & voz, media & 12 & logreg & 82.1 \\
-2 & Large & voz, media & 10 & logreg & 81.3 \\
-3 & Large & voz, media & 12 & logreg & 82.5 \\
-4 & Large & voz, media+desv. & 7 & logreg & 84.4 \\
-5 & Large & voz, media & 10 & logreg & 84.9 \\
-6 & Large & voz, media & 10 & svm & 83.9 \\
+1 & Large & voz, media & 12 & logreg & $C=0.03$ & 82.1 \\
+2 & Large & voz, media & 10 & logreg & $C=0.03$ & 81.3 \\
+3 & Large & voz, media & 12 & logreg & $C=0.01$ & 82.5 \\
+4 & Large & voz, media+desv. & 7 & logreg & $C=0.1$ & 84.4 \\
+5 & Large & voz, media & 10 & logreg & $C=0.01$ & 84.9 \\
+6 & Large & voz, media & 10 & svm & $C=3$, $\gamma=0.3/d$ & 83.9 \\
 }
 \newcommand{\tablaEleccionesTransductiva}{%
-1 & Large & voz, media & 10 & svm & 88.7 \\
-2 & Large & voz, media & 9 & svm & 87.1 \\
-3 & Large & voz, media+desv. & 7 & logreg & 88.1 \\
-4 & Large & voz, media & 7 & logreg & 90.0 \\
-5 & Large & voz, media+desv. & 8 & logreg & 90.4 \\
-6 & Large & voz, media & 11 & logreg & 89.9 \\
+1 & Large & voz, media & 10 & svm & $C=10$, $\gamma=0.3/d$ & 88.7 \\
+2 & Large & voz, media & 9 & svm & $C=10$, $\gamma=0.3/d$ & 87.1 \\
+3 & Large & voz, media+desv. & 7 & logreg & $C=0.003$ & 88.1 \\
+4 & Large & voz, media & 7 & logreg & $C=0.03$ & 90.0 \\
+5 & Large & voz, media+desv. & 8 & logreg & $C=0.3$ & 90.4 \\
+6 & Large & voz, media & 11 & logreg & $C=0.03$ & 89.9 \\
+}
+\newcommand{\tablaRedApriori}{%
+Tasa de aprendizaje (pico OneCycle) & 2e-03 & valor habitual con AdamW en redes conv/LSTM pequeñas; OneCycle la sube y la baja \\
+Weight decay (AdamW) & 1e-02 & regularización fuerte: hay pocos hablantes y la CNN memorizaba \\
+Filtros conv. / unidades LSTM & 64 / 64 & capacidad moderada para $\approx$960 clips de entrenamiento por fold \\
+Dropout antes de la salida & 0.3 & valor estándar entre 0.2 y 0.5 \\
+Time masking (máx. cuadros) & 16 & 16 cuadros $\approx$ 370 ms, menos que una palabra (SpecAugment) \\
+Suavizado de etiquetas & 0.1 & evita confianza excesiva con clases parecidas \\
+Épocas / paciencia / lote & 40 / 10 / 64 & el paro temprano con 4 actores de validación decide cuándo parar \\
 }
 \newcommand{\nParamCrnn}{96\,520}
 \newcommand{\cnnTrainFinal}{100.0}
@@ -431,3 +454,39 @@ WavLM, selección & transductiva (60 clips) & 88.7 $\pm$ 5.0 & 0.987 \\
 \newcommand{\idWavlmTransductivaActor}{0.0}
 \newcommand{\idWavlmTransductivaGenero}{13.1}
 \newcommand{\idCapa}{7}
+\newcommand{\actAlta}{alegría, enojo, miedo, sorpresa}
+\newcommand{\actBaja}{neutral, calma, tristeza, asco}
+\newcommand{\accActivacion}{96.0}
+\newcommand{\errMismaActivacion}{65.9}
+\newcommand{\nErrores}{167}
+\newcommand{\calMediaDos}{70.9}
+\newcommand{\calMediaCuatro}{79.0}
+\newcommand{\calMediaOcho}{83.7}
+\newcommand{\calMediaDieciseis}{86.0}
+\newcommand{\calMediaTreinta}{87.2}
+\newcommand{\calMediaSesenta}{87.7}
+\newcommand{\calZDos}{21.0}
+\newcommand{\calZCuatro}{74.7}
+\newcommand{\calZOcho}{83.8}
+\newcommand{\calZDieciseis}{86.4}
+\newcommand{\calZTreinta}{87.6}
+\newcommand{\calZSesenta}{88.3}
+\newcommand{\calSin}{82.9}
+\newcommand{\ganaCapasVsSelNinguna}{4}
+\newcommand{\ganaCapasVsSelTransductiva}{2}
+\newcommand{\ecRavdessSinAcc}{84.9}
+\newcommand{\ecRavdessSinAuc}{0.985}
+\newcommand{\ecRavdessSinFone}{0.847}
+\newcommand{\ecRavdessSinSd}{6.5}
+\newcommand{\ecSaveeSinAcc}{50.0}
+\newcommand{\ecSaveeSinAuc}{0.869}
+\newcommand{\ecSaveeSinFone}{0.469}
+\newcommand{\ecSaveeSinSd}{11.4}
+\newcommand{\ecRavdessNormAcc}{89.8}
+\newcommand{\ecRavdessNormAuc}{0.991}
+\newcommand{\ecRavdessNormFone}{0.894}
+\newcommand{\ecRavdessNormSd}{5.2}
+\newcommand{\ecSaveeNormAcc}{50.2}
+\newcommand{\ecSaveeNormAuc}{0.889}
+\newcommand{\ecSaveeNormFone}{0.503}
+\newcommand{\ecSaveeNormSd}{7.6}

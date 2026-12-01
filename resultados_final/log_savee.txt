@@ -1,0 +1,8 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/488 [00:00<?, ?it/s]Loading weights: 100%|██████████| 488/488 [00:00<00:00, 12876.97it/s]
+  0/480 (8s)
+  100/480 (86s)
+  200/480 (160s)
+  300/480 (242s)
+  400/480 (314s)
+SAVEE: (480, 25, 1024) en 366s

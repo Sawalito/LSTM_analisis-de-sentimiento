@@ -161,6 +161,18 @@ con 4 actores de validación. Sus hiperparámetros se buscan con Optuna (TPE, 12
 cada fold, en un espacio con rangos justificados (Tabla~\ref{tab:optuna}); la configuración a priori compite
 como primera prueba.
 
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}lcp{0.5\linewidth}@{}}
+    \toprule
+    Hiperparámetro & Valor & Justificación \\
+    \midrule
+    \tablaRedApriori
+    \bottomrule
+  \end{tabular}
+  \caption{Configuración a priori de la Conv1D+BiLSTM, fijada antes de ver resultados de prueba.}
+\end{table}
+
 \paragraph{WavLM + clasificador.} Selección en dos etapas dentro de cada fold: (1) la representación, entre
 2 modelos $\times$ 4 poolings $\times$ todas las capas, puntuada con regresión logística en su mejor
 $C\in\{10^{-3},10^{-2},10^{-1}\}$; (2) el clasificador sobre esa representación: regresión logística
@@ -204,9 +216,9 @@ entrenamiento para 768--2048 dimensiones.
 
 \begin{table}[H]
   \centering\small
-  \begin{tabular}{@{}clllll@{}}
+  \begin{tabular}{@{}cllllll@{}}
     \toprule
-    Fold & Modelo & Pooling & Capa & Clasificador & Validación interna (\%) \\
+    Fold & Modelo & Pooling & Capa & Clasificador & Hiperparámetros & Interna (\%) \\
     \midrule
     \tablaEleccionesTransductiva
     \bottomrule
@@ -327,6 +339,55 @@ logística de cada modelo: base (descriptores), WavLM sin normalizar y WavLM nor
 \end{figure}
 
 % =====================================================================
+\section{Sugerencias implementadas}
+\paragraph{Calibración con pocos clips.} Cada actor de prueba se normalizó con $n$ clips suyos al azar (de
+cualquier emoción, sin usar etiquetas), excluidos luego del puntaje, con la configuración que eligió la
+validación interna en cada fold (10 repeticiones). Restando solo la media se obtiene \calMediaDos\,\% con 2
+clips, \calMediaOcho\,\% con 8, \calMediaDieciseis\,\% con 16 y \calMediaSesenta\,\% con 60, frente a
+\calSin\,\% sin normalizar (Figura~\ref{fig:calib}). Dividir entre la desviación con 2 clips es inestable
+(\calZDos\,\%). En la práctica bastan unos 16 clips sin etiquetar de la persona para superar a no
+normalizar.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.62\linewidth]{final_calibracion}
+  \caption{Accuracy según el número de clips sin etiquetar usados para normalizar al hablante nuevo.}
+  \label{fig:calib}
+\end{figure}
+
+\paragraph{Capas ponderadas.} En lugar de elegir una capa, la representación se tomó como una suma ponderada
+de las 25 capas de WavLM Large con pesos softmax aprendidos junto con un clasificador lineal (como en el
+benchmark SUPERB); el weight decay y las épocas se eligieron por validación interna. Sin normalizar se
+obtiene \accCapasPonderadasNinguna\,\% (contra \accSeleccionNinguna\,\% eligiendo una capa) y con
+normalización \accCapasPonderadasTransductiva\,\% (contra \accSeleccionTransductiva\,\%). La diferencia no
+es consistente: gana en \ganaCapasVsSelTransductiva{} de 6 folds con normalización y en
+\ganaCapasVsSelNinguna{} de 6 sin ella, así que se considera un empate y la cifra principal sigue siendo la del
+procedimiento fijado de antemano. Los pesos
+aprendidos se concentran en las capas intermedias (Figura~\ref{fig:pesos}), lo que confirma la elección
+de la validación interna.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.62\linewidth]{final_pesos_capas}
+  \caption{Peso aprendido por capa (media $\pm$ desviación de los 6 folds, con normalización).}
+  \label{fig:pesos}
+\end{figure}
+
+\paragraph{Otro corpus sin reentrenar.} Se entrenó con RAVDESS sin la clase calma (7 clases) y se evaluó en
+SAVEE (480 clips, 4 hablantes británicos, 7 emociones) sin elegir nada con SAVEE. Dentro de RAVDESS el
+procedimiento obtiene \ecRavdessSinAcc\,\% sin normalizar y \ecRavdessNormAcc\,\% normalizado; en SAVEE,
+\ecSaveeSinAcc\,\% y \ecSaveeNormAcc\,\% (AUC \ecSaveeSinAuc{} y \ecSaveeNormAuc; azar 14.3\,\%). Lo aprendido
+depende del corpus: el modelo sigue ordenando bien las emociones, pero sus fronteras no se trasladan a otro
+acento, otras frases y otro estilo de actuación.
+
+\paragraph{Activación contra valencia.} Con grupos de activación tomados del EDA (las 4 emociones de mayor
+energía mediana: \actAlta; y las 4 de menor: \actBaja), el mejor modelo acierta el nivel de activación en el
+\accActivacion\,\% de los clips, y el \errMismaActivacion\,\% de sus \nErrores{} errores queda dentro del
+mismo grupo. La activación está casi resuelta y la mayor parte del error restante es de valencia; el otro
+tercio cruza de grupo, sobre todo entre tristeza y miedo (como el ejemplo 4) y de enojo a asco, casi
+siempre con intensidad normal.
+
+% =====================================================================
 \section{Discusión}
 \subsection{Justificación de las decisiones}
 \begin{itemize}
@@ -361,12 +422,15 @@ hace ruidosa la búsqueda de hiperparámetros.
         \accSeleccionTransductiva\,$\pm$\,\sdSeleccionTransductiva\,\% de accuracy, F1 macro
         \foneSeleccionTransductiva{} y AUC \aucSeleccionTransductiva; sin normalizar,
         \accSeleccionNinguna\,\%.
-  \item El error restante es de valencia, no de activación.
+  \item El nivel de activación se acierta en el \accActivacion\,\% de los clips; la mayor parte del error
+        restante es de valencia (\errMismaActivacion\,\% de los errores quedan dentro del mismo grupo).
 \end{enumerate}
 
 \section{Siguientes pasos}
-Ajuste fino parcial de WavLM Large con GPU; prueba entre corpus (SAVEE, CREMA-D) sin reentrenar; calibración
-con más audio neutral; combinación ponderada de capas; y modelado separado de activación y valencia.
+Entrenar con varios corpus evaluando por hablante y por corpus, porque la prueba en SAVEE mostró que lo
+aprendido depende del corpus; ajuste fino parcial de WavLM Large con GPU; incorporar la calibración de unos
+16 clips como paso del sistema; y agregar rasgos de valencia (calidad de voz, micro-prosodia), porque casi
+todo el error restante es de ese tipo.
 
 \section*{Reproducibilidad}
 Scripts en \texttt{scripts/}, en este orden:
@@ -376,6 +440,8 @@ Scripts en \texttt{scripts/}, en este orden:
   \item \texttt{wavlm\_embeddings.py base} y \texttt{large}: embeddings congelados.
   \item \texttt{wavlm\_clasificadores.py}: selección anidada sobre WavLM.
   \item \texttt{experimentos\_red.py}: Conv1D+BiLSTM, ablación y Optuna.
+  \item \texttt{calibracion\_pocos\_clips.py}, \texttt{capas\_ponderadas.py} y \texttt{entre\_corpus.py}
+        (\texttt{extraer}, \texttt{evaluar}): sugerencias implementadas.
   \item \texttt{ejemplos.py} y \texttt{figuras\_final.py}: ejemplos, figuras y cifras.
 \end{itemize}
 Resultados por fold y predicciones fuera de fold en \texttt{resultados\_final/}; todas las cifras del texto
