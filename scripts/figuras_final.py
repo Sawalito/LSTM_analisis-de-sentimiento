@@ -1,0 +1,261 @@
+"""Figuras y cifras (macros LaTeX) de la entrega final. No entrena nada.
+
+Lee resultados_tuning/ (CNN de la búsqueda original) y resultados_final/ y escribe:
+  latex/figures/final_*.{pdf,png}
+  latex/resultados_final.tex   (todas las cifras que citan la presentación y el reporte)
+
+Uso: .venv/bin/python scripts/figuras_final.py
+"""
+import json
+
+import matplotlib as mpl
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from comun import OUT, ROOT, cargar, clips_calibracion, metricas
+
+FIG = ROOT / "latex" / "figures"
+TUN = ROOT / "resultados_tuning"
+ES = ["neutral", "calma", "alegría", "tristeza", "enojo", "miedo", "asco", "sorpresa"]
+INK, INK2, GRID = "#0b0b0b", "#52514e", "#e4e3df"
+BLUE, ORANGE, AQUA, GRAY = "#2a78d6", "#eb6834", "#1baf7a", "#a3a29c"
+CAT = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
+mpl.rcParams.update({
+    "figure.dpi": 110, "savefig.dpi": 200, "savefig.bbox": "tight", "font.size": 10,
+    "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": INK2, "axes.labelcolor": INK,
+    "xtick.color": INK2, "ytick.color": INK2, "text.color": INK, "axes.grid": True, "grid.color": GRID,
+    "grid.linewidth": 0.8, "axes.axisbelow": True})
+
+NOMBRES = {
+    "cnn_tuned": "CNN Conv1D, vector plano",
+    "logreg_plano": "LogReg, vector plano",
+    "svm_resumen": "SVM, 289 descriptores",
+    "logreg_resumen": "LogReg, 289 descriptores",
+    "svm_resumen_norm": "SVM, 289 descr. + norm.",
+    "logreg_resumen_norm": "LogReg, 289 descr. + norm.",
+    "crnn_fijo": "Conv1D+BiLSTM",
+    "crnn_fijo_norm": "Conv1D+BiLSTM + norm.",
+    "crnn_optuna_norm": "Conv1D+BiLSTM + norm. (Optuna)",
+    "seleccion_ninguna": "WavLM, selección anidada",
+    "seleccion_transductiva": "WavLM + norm., selección anidada",
+    "wavlm_ensamble_base_large_transductiva": "WavLM Base+ y Large promediados + norm.",
+}
+
+
+def save(fig, name):
+    for ext in ("pdf", "png"):
+        fig.savefig(FIG / f"final_{name}.{ext}")
+    plt.close(fig)
+
+
+def resultados():
+    f = pd.read_csv(OUT / "folds.csv")
+    t = pd.read_csv(TUN / "folds.csv")
+    t = t[t.modelo.isin(["cnn_tuned", "logreg_plano"])]
+    res = pd.concat([f, t], ignore_index=True)
+    s = res.groupby("modelo").agg(acc=("accuracy", "mean"), sd=("accuracy", "std"), f1=("f1_macro", "mean"),
+                                  auc=("auc_macro", "mean"), top2=("top2", "mean"))
+    piv = res.pivot(index="fold", columns="modelo", values="accuracy")
+    s["gana_svm"] = [int((piv[m] > piv["svm_resumen"]).sum()) for m in s.index]
+    return res, s, piv
+
+
+def escalera(s):
+    pasos = [("cnn_tuned", "CNN de la referencia\n(vector plano)"),
+             ("svm_resumen", "289 descriptores\npor clip (SVM)"),
+             ("svm_resumen_norm", "+ normalización\npor hablante"),
+             ("seleccion_ninguna", "WavLM congelado\n(sin normalizar)"),
+             ("seleccion_transductiva", "WavLM + normalización\n(selección anidada)")]
+    pasos = [(m, e) for m, e in pasos if m in s.index]
+    fig, ax = plt.subplots(figsize=(8.6, 3.6))
+    x = np.arange(len(pasos))
+    v = [s.loc[m, "acc"] * 100 for m, _ in pasos]
+    e = [s.loc[m, "sd"] * 100 for m, _ in pasos]
+    ax.bar(x, v, yerr=e, color=[GRAY] + [BLUE] * (len(pasos) - 1), width=0.6,
+           error_kw={"ecolor": INK2, "elinewidth": 1, "capsize": 3})
+    for i, (a, b) in enumerate(zip(v, e)):
+        ax.text(i, a + b + 1.5, f"{a:.1f} %", ha="center", fontsize=9)
+        if i:
+            ax.text(i - 0.5, max(v[i - 1], a) + 12, f"{a - v[i-1]:+.1f}", ha="center", fontsize=9, color=ORANGE)
+    ax.axhline(12.5, color=INK2, ls="--", lw=1); ax.text(len(pasos) - 0.6, 14, "azar 12.5 %", fontsize=8, color=INK2)
+    ax.set_xticks(x, [e for _, e in pasos], fontsize=8.5); ax.set_ylim(0, 110)
+    ax.set_ylabel("accuracy, actores no vistos (%)"); ax.grid(axis="x", visible=False)
+    save(fig, "escalera")
+
+
+def comparacion(s):
+    orden = [m for m in NOMBRES if m in s.index]
+    d = s.loc[orden].sort_values("acc")
+    fig, ax = plt.subplots(figsize=(7.8, 0.42 * len(d) + 0.9))
+    y = np.arange(len(d))
+    col = [BLUE if "seleccion" in m or "wavlm" in m else (AQUA if "crnn" in m else GRAY) for m in d.index]
+    ax.barh(y, d.acc * 100, xerr=d.sd * 100, color=col, height=0.62,
+            error_kw={"ecolor": INK2, "elinewidth": 1, "capsize": 2})
+    for i, (a, sd, auc) in enumerate(zip(d.acc, d.sd, d.auc)):
+        ax.text(a * 100 + sd * 100 + 1, i, f"{a*100:.1f} %  ·  AUC {auc:.3f}", va="center", fontsize=8.5)
+    ax.set_yticks(y, [NOMBRES[m] for m in d.index], fontsize=9); ax.set_xlim(0, 118)
+    ax.axvline(12.5, color=INK2, lw=1, ls="--")
+    ax.set_xlabel("accuracy con actores no vistos (media ± desv., 6 folds)"); ax.grid(axis="y", visible=False)
+    from matplotlib.patches import Patch
+    ax.legend([Patch(color=GRAY), Patch(color=AQUA), Patch(color=BLUE)],
+              ["descriptores / CNN", "red sobre la secuencia", "WavLM"], frameon=False, fontsize=8.5, loc="lower right")
+    save(fig, "comparacion")
+
+
+def curvas_capas():
+    c = pd.read_csv(OUT / "curvas_capas.csv")
+    c = c[c.regimen == "transductiva"]
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.4), sharey=True)
+    for ax, mb, tit in zip(axes, ["base", "large"], ["WavLM Base+ (12 capas)", "WavLM Large (24 capas)"]):
+        for j, p in enumerate(["todo_media", "todo_mediadesv", "voz_media", "voz_mediadesv"]):
+            g = c[(c.modelo_base == mb) & (c.pooling == p)].groupby("capa").cv
+            m, sd = g.mean() * 100, g.std() * 100
+            ax.plot(m.index, m.values, color=CAT[j], lw=1.8, label=p.replace("_", ", ").replace("mediadesv", "media+desv."))
+            ax.fill_between(m.index, m - sd, m + sd, color=CAT[j], alpha=0.12, lw=0)
+        ax.set_title(tit, loc="left", fontsize=10); ax.set_xlabel("capa (0 = salida convolucional)")
+    axes[0].set_ylabel("accuracy de validación interna (%)")
+    axes[1].legend(frameon=False, fontsize=8, loc="lower center")
+    save(fig, "curvas_capas")
+
+
+def confusion_recall(best):
+    from sklearn.metrics import confusion_matrix
+    meta = cargar(); y = meta.emocion.values
+    z = {m: np.load(OUT / "oof" / f"{m}.npz") for m in ["svm_resumen", best]}
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.4))
+    rec = {}
+    for ax, m in zip(axes, ["svm_resumen", best]):
+        cm = confusion_matrix(y, z[m]["pred"], normalize="true") * 100
+        rec[m] = cm.diagonal()
+        ax.imshow(cm, cmap="Blues", vmin=0, vmax=100)
+        for i in range(8):
+            for j in range(8):
+                ax.text(j, i, f"{cm[i, j]:.0f}", ha="center", va="center", fontsize=8, color="white" if cm[i, j] > 55 else INK)
+        ax.set_xticks(range(8), ES, rotation=45, ha="right", fontsize=9); ax.set_yticks(range(8), ES, fontsize=9)
+        ax.grid(False); ax.set_xlabel("predicha"); ax.set_title(NOMBRES[m], loc="left", fontsize=10)
+    axes[0].set_ylabel("real (% por fila)")
+    save(fig, "confusion")
+    fig, ax = plt.subplots(figsize=(7.8, 3.2))
+    x = np.arange(8); w = 0.38
+    ax.bar(x - w / 2 - 0.01, rec["svm_resumen"], w, color=GRAY, label=NOMBRES["svm_resumen"])
+    ax.bar(x + w / 2 + 0.01, rec[best], w, color=BLUE, label=NOMBRES[best])
+    ax.set_xticks(x, ES, fontsize=9); ax.set_ylabel("recall (%)"); ax.set_ylim(0, 105)
+    ax.grid(axis="x", visible=False); ax.legend(frameon=False, fontsize=8.5, ncol=2, loc="upper left")
+    save(fig, "recall")
+    return rec
+
+
+def roc(best):
+    """Curvas con las probabilidades fuera de fold de la variante LogReg de la representación elegida:
+    sus probabilidades son comparables entre folds (las de una SVM elegida en algún fold no lo son)."""
+    from sklearn.metrics import auc, roc_curve
+    y = cargar().emocion.values
+    s = np.load(OUT / "oof" / "wavlm_elegida_logreg_transductiva.npz")["scores"]
+    fig, ax = plt.subplots(figsize=(5.4, 4.4))
+    aucs = {}
+    for c in range(8):
+        f, t, _ = roc_curve(y == c, s[:, c]); aucs[ES[c]] = auc(f, t)
+        ax.plot(f, t, color=CAT[c], lw=1.5, label=f"{ES[c]} ({aucs[ES[c]]:.3f})")
+    ax.plot([0, 1], [0, 1], color=GRAY, ls="--", lw=1)
+    ax.set_xlabel("tasa de falsos positivos"); ax.set_ylabel("tasa de verdaderos positivos")
+    ax.legend(frameon=False, fontsize=8, title="clase (AUC)", title_fontsize=8, loc="lower right")
+    save(fig, "roc")
+    return aucs
+
+
+def escenarios():
+    """Accuracy en los mismos 1392 clips (sin los 48 de calibración) para los tres regímenes."""
+    meta = cargar(); y = meta.emocion.values; ev = ~clips_calibracion(meta)
+    filas = []
+    for fam, nombres in [("SVM, 289 descr.", ["svm_resumen", "svm_resumen_calib", "svm_resumen_norm"]),
+                         ("WavLM, selección", ["seleccion_ninguna", "seleccion_calibracion", "seleccion_transductiva"])]:
+        for reg, m in zip(["ninguna", "calibración (2 clips neutrales)", "transductiva (60 clips)"], nombres):
+            f = OUT / "oof" / f"{m}.npz"
+            if not f.exists():
+                continue
+            z = np.load(f)
+            # métricas por fold y promedio (las puntuaciones de folds distintos no son comparables entre sí)
+            ms = [metricas(y[te & ev], z["scores"][te & ev], z["pred"][te & ev]) for te in
+                  [np.isin(meta.actor, range(4 * k + 1, 4 * k + 5)) for k in range(6)]]
+            accs = [m["accuracy"] for m in ms]
+            filas.append({"familia": fam, "regimen": reg, "acc": np.mean(accs), "sd": np.std(accs, ddof=1),
+                          "auc": np.mean([m["auc_macro"] for m in ms])})
+    d = pd.DataFrame(filas)
+    if len(d):
+        fig, ax = plt.subplots(figsize=(7.4, 3.2))
+        regs = d.regimen.unique(); x = np.arange(len(regs)); w = 0.38
+        for j, (fam, g) in enumerate(d.groupby("familia", sort=False)):
+            g = g.set_index("regimen").reindex(regs)
+            ax.bar(x + (j - 0.5) * w, g.acc * 100, w, yerr=g.sd * 100, color=[GRAY, BLUE][j], label=fam,
+                   error_kw={"ecolor": INK2, "elinewidth": 1, "capsize": 2})
+            for i, a in enumerate(g.acc * 100):
+                ax.text(x[i] + (j - 0.5) * w, a + 6, f"{a:.1f}", ha="center", fontsize=8.5)
+        ax.set_xticks(x, regs, fontsize=9); ax.set_ylim(0, 110); ax.set_ylabel("accuracy (%)")
+        ax.grid(axis="x", visible=False); ax.legend(frameon=False, fontsize=8.5, loc="upper left")
+        save(fig, "escenarios")
+    return d
+
+
+def curva_cnn():
+    h = pd.read_csv(TUN / "cnn_historial.csv")
+    h = h[h.config == 0].groupby("epoca")[["acc_train", "acc_val"]].mean()
+    fig, ax = plt.subplots(figsize=(6.2, 3.2))
+    ax.plot(h.index, h.acc_train * 100, color=BLUE, lw=2, label="entrenamiento")
+    ax.plot(h.index, h.acc_val * 100, color=ORANGE, lw=2, label="validación (actores no vistos)")
+    ax.axhline(12.5, color=GRAY, lw=1, ls="--")
+    ax.set_xlabel("época"); ax.set_ylabel("accuracy (%)"); ax.set_ylim(0, 105)
+    ax.legend(frameon=False, loc="center right")
+    save(fig, "curva_cnn")
+    return h
+
+
+def macros(s, piv, rec, aucs, best, esc, h):
+    pct = lambda v: f"{v*100:.1f}"
+    L = ["% Generado por scripts/figuras_final.py -- no editar a mano"]
+    clave = lambda m: "".join(w.capitalize() for w in m.replace("_", " ").split())
+    filas = []
+    for m, r in s.iterrows():
+        k = clave(m)
+        L += [rf"\newcommand{{\acc{k}}}{{{pct(r.acc)}}}", rf"\newcommand{{\sd{k}}}{{{pct(r.sd)}}}",
+              rf"\newcommand{{\fone{k}}}{{{r.f1:.3f}}}", rf"\newcommand{{\gana{k}}}{{{int(r.gana_svm)}}}"]
+        if not np.isnan(r.auc):
+            L += [rf"\newcommand{{\auc{k}}}{{{r.auc:.3f}}}", rf"\newcommand{{\toptwo{k}}}{{{pct(r.top2)}}}"]
+        if m in NOMBRES:
+            filas.append((r.acc, f"{NOMBRES[m]} & {pct(r.acc)} $\\pm$ {pct(r.sd)} & {r.f1:.3f} & "
+                                 f"{'--' if np.isnan(r.auc) else f'{r.auc:.3f}'} & "
+                                 f"{'--' if np.isnan(r.top2) else pct(r.top2)} & "
+                                 f"{'--' if m == 'svm_resumen' else f'{int(r.gana_svm)}/6'} \\\\"))
+    L.append("\\newcommand{\\tablaModelos}{%\n" + "\n".join(f for _, f in sorted(filas, reverse=True)) + "\n}")
+    L.append("\\newcommand{\\tablaRecall}{%\n" + "\n".join(
+        f"{ES[c]} & {pct(rec['svm_resumen'][c]/100)} & {pct(rec[best][c]/100)} & {aucs[ES[c]]:.3f} \\\\"
+        for c in range(8)) + "\n}")
+    if len(esc):
+        L.append("\\newcommand{\\tablaEscenarios}{%\n" + "\n".join(
+            f"{r.familia} & {r.regimen} & {pct(r.acc)} $\\pm$ {pct(r.sd)} & {r.auc:.3f} \\\\" for r in esc.itertuples())
+            + "\n}")
+    el = pd.read_csv(OUT / "elecciones.csv")
+    for reg, g in el.groupby("regimen"):
+        L.append(f"\\newcommand{{\\tablaElecciones{clave(reg)}}}{{%\n" + "\n".join(
+            f"{r.fold} & {'Large' if r.modelo_base == 'large' else 'Base+'} & "
+            f"{r.pooling.replace('_', ', ').replace('mediadesv', 'media+desv.')} & {r.capa} & {r.clasificador} & "
+            f"{pct(r.cv)} \\\\" for r in g.itertuples()) + "\n}")
+    n_par = json.loads((OUT / "crnn_parametros.json").read_text())["fijo"] if (OUT / "crnn_parametros.json").exists() else 0
+    L += [rf"\newcommand{{\nParamCrnn}}{{{n_par:,}}}".replace(",", "\\,"),
+          rf"\newcommand{{\cnnTrainFinal}}{{{pct(h.acc_train.iloc[-1])}}}",
+          rf"\newcommand{{\cnnValMax}}{{{pct(h.acc_val.max())}}}"]
+    (ROOT / "latex" / "resultados_final.tex").write_text("\n".join(L) + "\n")
+
+
+def main():
+    res, s, piv = resultados()
+    best = "seleccion_transductiva"
+    h = curva_cnn(); escalera(s); comparacion(s); curvas_capas()
+    rec = confusion_recall(best); aucs = roc(best); esc = escenarios()
+    macros(s, piv, rec, aucs, best, esc, h)
+    print(s.sort_values("acc", ascending=False).round(3).to_string())
+    print(esc.round(3).to_string())
+
+
+if __name__ == "__main__":
+    main()

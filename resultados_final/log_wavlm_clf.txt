@@ -1,0 +1,58 @@
+representaciones: [('base', 'todo_media'), ('base', 'todo_mediadesv'), ('base', 'voz_media'), ('base', 'voz_mediadesv'), ('large', 'todo_media'), ('large', 'todo_mediadesv'), ('large', 'voz_media'), ('large', 'voz_mediadesv')]
+  [transductiva] fold 1: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 10, 'clasificador': 'svm', 'C': 10, 'gamma_x_d': 0.3, 'cv': np.float64(0.8866666666666667)}  test acc 0.929 (271s)
+  [transductiva] fold 2: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 9, 'clasificador': 'svm', 'C': 10, 'gamma_x_d': 0.3, 'cv': np.float64(0.8708333333333333)}  test acc 0.954 (275s)
+  [transductiva] fold 3: {'modelo_base': 'large', 'pooling': 'voz_mediadesv', 'capa': 7, 'clasificador': 'logreg', 'C': 0.003, 'cv': np.float64(0.8808333333333334)}  test acc 0.871 (311s)
+  [transductiva] fold 4: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 7, 'clasificador': 'logreg', 'C': 0.03, 'cv': np.float64(0.9)}  test acc 0.858 (266s)
+  [transductiva] fold 5: {'modelo_base': 'large', 'pooling': 'voz_mediadesv', 'capa': 8, 'clasificador': 'logreg', 'C': 0.3, 'cv': np.float64(0.9041666666666668)}  test acc 0.812 (280s)
+  [transductiva] fold 6: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 11, 'clasificador': 'logreg', 'C': 0.03, 'cv': np.float64(0.8991666666666667)}  test acc 0.879 (251s)
+wavlm_base_todo_media_logreg_transductiva acc  83.1 ±  4.4  f1 0.828  auc 0.979  top2  95.1
+wavlm_base_todo_mediadesv_logreg_transductiva acc  84.0 ±  5.5  f1 0.838  auc 0.979  top2  94.7
+wavlm_base_voz_media_logreg_transductiva acc  85.8 ±  5.6  f1 0.856  auc 0.986  top2  96.2
+wavlm_base_voz_mediadesv_logreg_transductiva acc  85.4 ±  5.1  f1 0.853  auc 0.985  top2  96.1
+wavlm_large_todo_media_logreg_transductiva acc  86.7 ±  4.5  f1 0.862  auc 0.986  top2  95.8
+wavlm_large_todo_mediadesv_logreg_transductiva acc  87.4 ±  4.0  f1 0.871  auc 0.988  top2  96.7
+wavlm_large_voz_media_logreg_transductiva acc  87.9 ±  4.6  f1 0.873  auc 0.989  top2  96.6
+wavlm_large_voz_mediadesv_logreg_transductiva acc  87.7 ±  4.3  f1 0.871  auc 0.989  top2  96.5
+wavlm_ensamble_base_large_transductiva acc  88.5 ±  5.4  f1 0.881  auc 0.989  top2  97.2
+wavlm_elegida_logreg_transductiva  acc  88.0 ±  4.5  f1 0.875  auc 0.988  top2  96.6
+wavlm_elegida_svm_transductiva     acc  87.8 ±  5.3  f1 0.875  auc 0.981  top2  96.0
+wavlm_elegida_mlp_transductiva     acc  86.3 ±  5.6  f1 0.857  auc 0.986  top2  95.9
+seleccion_transductiva             acc  88.4 ±  5.1  f1 0.879  auc 0.987  top2  96.7
+  [ninguna] fold 1: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 12, 'clasificador': 'logreg', 'C': 0.03, 'cv': np.float64(0.8208333333333334)}  test acc 0.896 (292s)
+  [ninguna] fold 2: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 10, 'clasificador': 'logreg', 'C': 0.03, 'cv': np.float64(0.8133333333333332)}  test acc 0.908 (299s)
+  [ninguna] fold 3: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 12, 'clasificador': 'logreg', 'C': 0.01, 'cv': np.float64(0.825)}  test acc 0.833 (309s)
+  [ninguna] fold 4: {'modelo_base': 'large', 'pooling': 'voz_mediadesv', 'capa': 7, 'clasificador': 'logreg', 'C': 0.1, 'cv': np.float64(0.8441666666666668)}  test acc 0.771 (326s)
+  [ninguna] fold 5: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 10, 'clasificador': 'logreg', 'C': 0.01, 'cv': np.float64(0.8491666666666667)}  test acc 0.771 (281s)
+  [ninguna] fold 6: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 10, 'clasificador': 'svm', 'C': 3, 'gamma_x_d': 0.3, 'cv': np.float64(0.8391666666666666)}  test acc 0.792 (300s)
+wavlm_base_todo_media_logreg_ninguna acc  75.7 ±  5.8  f1 0.752  auc 0.963  top2  90.8
+wavlm_base_todo_mediadesv_logreg_ninguna acc  77.6 ±  7.2  f1 0.772  auc 0.968  top2  91.7
+wavlm_base_voz_media_logreg_ninguna acc  78.3 ±  8.4  f1 0.778  auc 0.973  top2  91.7
+wavlm_base_voz_mediadesv_logreg_ninguna acc  79.4 ±  6.0  f1 0.789  auc 0.974  top2  92.5
+wavlm_large_todo_media_logreg_ninguna acc  80.3 ±  5.5  f1 0.800  auc 0.976  top2  92.5
+wavlm_large_todo_mediadesv_logreg_ninguna acc  81.1 ±  5.5  f1 0.807  auc 0.978  top2  93.1
+wavlm_large_voz_media_logreg_ninguna acc  82.5 ±  6.6  f1 0.820  auc 0.982  top2  93.6
+wavlm_large_voz_mediadesv_logreg_ninguna acc  82.4 ±  6.5  f1 0.815  auc 0.979  top2  93.3
+wavlm_ensamble_base_large_ninguna  acc  82.8 ±  6.3  f1 0.824  auc 0.982  top2  94.9
+wavlm_elegida_logreg_ninguna       acc  82.6 ±  6.3  f1 0.820  auc 0.981  top2  93.5
+wavlm_elegida_svm_ninguna          acc  82.7 ±  7.9  f1 0.820  auc 0.972  top2  93.2
+wavlm_elegida_mlp_ninguna          acc  81.0 ±  6.9  f1 0.804  auc 0.977  top2  93.6
+seleccion_ninguna                  acc  82.8 ±  6.2  f1 0.822  auc 0.979  top2  93.4
+  [calibracion] fold 1: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 10, 'clasificador': 'svm', 'C': 3, 'gamma_x_d': 0.3, 'cv': np.float64(0.8133333333333332)}  test acc 0.858 (268s)
+  [calibracion] fold 2: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 10, 'clasificador': 'logreg', 'C': 0.03, 'cv': np.float64(0.8008333333333333)}  test acc 0.862 (264s)
+  [calibracion] fold 3: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 10, 'clasificador': 'svm', 'C': 3, 'gamma_x_d': 0.3, 'cv': np.float64(0.8133333333333332)}  test acc 0.853 (278s)
+  [calibracion] fold 4: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 9, 'clasificador': 'svm', 'C': 10, 'gamma_x_d': 0.3, 'cv': np.float64(0.8141666666666667)}  test acc 0.806 (261s)
+  [calibracion] fold 5: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 9, 'clasificador': 'svm', 'C': 3, 'gamma_x_d': 0.3, 'cv': np.float64(0.8541666666666666)}  test acc 0.698 (240s)
+  [calibracion] fold 6: {'modelo_base': 'large', 'pooling': 'voz_media', 'capa': 12, 'clasificador': 'logreg', 'C': 0.003, 'cv': np.float64(0.8266666666666665)}  test acc 0.754 (253s)
+wavlm_base_todo_media_logreg_calibracion acc  72.5 ±  4.7  f1 0.718  auc 0.953  top2  86.2
+wavlm_base_todo_mediadesv_logreg_calibracion acc  72.0 ±  5.2  f1 0.704  auc 0.958  top2  87.0
+wavlm_base_voz_media_logreg_calibracion acc  75.1 ±  5.7  f1 0.740  auc 0.966  top2  89.5
+wavlm_base_voz_mediadesv_logreg_calibracion acc  75.4 ±  4.7  f1 0.740  auc 0.966  top2  90.4
+wavlm_large_todo_media_logreg_calibracion acc  77.5 ±  7.0  f1 0.761  auc 0.970  top2  90.4
+wavlm_large_todo_mediadesv_logreg_calibracion acc  78.7 ±  6.3  f1 0.772  auc 0.972  top2  90.8
+wavlm_large_voz_media_logreg_calibracion acc  79.6 ±  8.3  f1 0.780  auc 0.977  top2  92.2
+wavlm_large_voz_mediadesv_logreg_calibracion acc  79.4 ±  7.6  f1 0.779  auc 0.976  top2  90.4
+wavlm_ensamble_base_large_calibracion acc  80.0 ±  7.4  f1 0.785  auc 0.976  top2  92.1
+wavlm_elegida_logreg_calibracion   acc  79.8 ±  8.0  f1 0.782  auc 0.977  top2  92.4
+wavlm_elegida_svm_calibracion      acc  81.0 ±  6.6  f1 0.800  auc 0.969  top2  93.5
+wavlm_elegida_mlp_calibracion      acc  78.4 ±  8.1  f1 0.774  auc 0.974  top2  91.6
+seleccion_calibracion              acc  80.5 ±  6.7  f1 0.793  auc 0.970  top2  92.7

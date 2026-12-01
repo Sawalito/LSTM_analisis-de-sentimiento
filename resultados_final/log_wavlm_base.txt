@@ -1,0 +1,11 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/248 [00:00<?, ?it/s]Loading weights: 100%|██████████| 248/248 [00:00<00:00, 13149.45it/s]
+  0/1440 (4s)
+  200/1440 (57s)
+  400/1440 (103s)
+  600/1440 (150s)
+  800/1440 (199s)
+  1000/1440 (250s)
+  1200/1440 (305s)
+  1400/1440 (357s)
+wavlm_base: 13 capas x 768 dims en 367s; fracción con voz media 0.49
