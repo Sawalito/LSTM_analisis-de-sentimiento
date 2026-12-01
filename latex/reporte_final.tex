@@ -269,7 +269,7 @@ sesga las predicciones hacia neutral.
   \centering\small
   \begin{tabular}{@{}lrrr@{}}
     \toprule
-    Emoción & Recall SVM (\%) & Recall mejor (\%) & AUC mejor \\
+    Emoción & Recall SVM (\%) & Recall mejor (\%) & AUC (variante LogReg) \\
     \midrule
     \tablaRecall
     \bottomrule
@@ -322,7 +322,8 @@ logística de cada modelo: base (descriptores), WavLM sin normalizar y WavLM nor
   \caption{\textbf{Área de mejora: error con mucha confianza.} \texttt{\EjDArchivo}, \EjDReal{} de la actriz
   \EjDActor. El mejor modelo predice \EjDMejor{} con \EjDPPred\,\%. La entrega es atípica: una palabra, una
   pausa de cerca de un segundo y el resto de la frase, un patrón ``quebrado'' que el modelo asocia a tristeza.
-  La SVM base acertaba (\EjDPBase\,\%), lo que sugiere combinar modelos con errores distintos.}
+  La LogReg base sobre descriptores acertaba (\EjDPBase\,\%), lo que sugiere combinar modelos con errores
+  distintos.}
 \end{figure}
 
 % =====================================================================

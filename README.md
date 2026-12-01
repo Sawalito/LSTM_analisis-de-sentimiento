@@ -5,6 +5,32 @@ EDA y modelo de clasificación de emociones sobre el subconjunto de **habla** de
 
 **Autores:** Saúl Ubaldo Rojas Vázquez, Karols Cisneros y Mónica.
 
+## Entrega final (rama `entrega-final`)
+
+- [Presentación final (PDF)](latex/presentacion_final.pdf) · [Reporte final (PDF)](latex/reporte_final.pdf)
+- Protocolo: 6 folds de 4 actores (hablantes no vistos); toda elección de modelo, capa, pooling,
+  clasificador e hiperparámetros se hace con validación interna por actor (`scripts/comun.py`).
+
+| Procedimiento (6 folds por actor) | Accuracy | F1 macro | AUC macro |
+|---|---|---|---|
+| WavLM congelado, selección anidada, normalización por hablante (60 clips sin etiquetas) | 88.4 ± 5.1 % | 0.879 | 0.987 |
+| WavLM congelado, selección anidada, sin normalizar (clip aislado de una persona nueva) | 82.8 ± 6.2 % | 0.822 | 0.979 |
+| Ídem, calibrando con 2 clips neutrales (mismos 1392 clips; sin normalizar da 83.0 %) | 80.5 ± 6.7 % | — | 0.970 |
+| SVM sobre 289 descriptores (base) | 51.6 ± 6.2 % | 0.500 | 0.864 |
+| CNN Conv1D de la referencia (vector plano) | 39.2 ± 4.3 % | 0.377 | — |
+
+Orden de ejecución (requiere `.env` con `SUPABASE_URL` y `SUPABASE_KEY`):
+
+```bash
+.venv/bin/python -c "import sys; sys.path[:0]=['scripts','src']; from tune_hyperparams import extract; from ravdess_data import *; extract(ensure_audio(load_metadata().sort_values('filename').reset_index(drop=True)))"
+.venv/bin/python scripts/modelos_clasicos.py
+.venv/bin/python scripts/wavlm_embeddings.py base && .venv/bin/python scripts/wavlm_embeddings.py large
+.venv/bin/python scripts/wavlm_clasificadores.py
+.venv/bin/python scripts/experimentos_red.py
+.venv/bin/python scripts/ejemplos.py && .venv/bin/python scripts/figuras_final.py
+cd latex && latexmk -pdf presentacion_final.tex reporte_final.tex
+```
+
 ## Documentos
 
 - [Reporte del análisis exploratorio (PDF)](latex/reporte.pdf)

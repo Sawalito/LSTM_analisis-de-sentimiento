@@ -527,11 +527,12 @@
       \begin{tabular}{@{}lrrr@{}}
         \toprule
         & \multicolumn{2}{c}{Recall (\%)} & AUC \\
-        Emoción & SVM & Mejor & Mejor \\
+        Emoción & SVM & Mejor & Mejor$^*$ \\
         \midrule
         \tablaRecall
         \bottomrule
-      \end{tabular}
+      \end{tabular}\\[0.2em]
+      {\tiny\color{tinta2} $^*$AUC de la variante LogReg (probabilidades comparables entre folds).}
     \end{column}
   \end{columns}
 \end{frame}
@@ -567,7 +568,10 @@
   \texttt{\EjAArchivo}: \EjAReal{} dicho por el actor \EjAActor{} (\EjAGenero). Base: \EjABase{}
   (\EjAPBase\por{} a la clase real). WavLM sin normalizar: \EjASin{} (\EjAPSin\por). \textbf{Con
   normalización: \EjAMejor{} con \EjAPReal\por}. Al medir respecto a su propia voz, su forma de decir
-  ``neutral'' deja de parecer otra emoción.
+  ``neutral'' deja de parecer otra emoción.\\[0.2em]
+  \nota{En los ejemplos se usa la variante con regresión logística de cada modelo (base: 289 descriptores;
+  WavLM sin y con normalización) para mostrar probabilidades reales: \accWavlmElegidaLogregTransductiva\por{}
+  frente a \accSeleccionTransductiva\por{} de la selección completa.}
 \end{frame}
 
 \begin{frame}{Ejemplo 2 (éxito): una firma acústica inconfundible}
@@ -594,7 +598,7 @@
   \footnotesize
   \texttt{\EjDArchivo}: \EjDReal{} de la actriz \EjDActor. El mejor modelo dice \EjDMejor{} con
   \EjDPPred\por. La entrega es atípica: una palabra, una pausa de $\approx$1\,s y el resto de la frase, con
-  energía baja, una forma ``quebrada'' que el modelo asocia a tristeza. La SVM base sí acertaba
+  energía baja, una forma ``quebrada'' que el modelo asocia a tristeza. La LogReg base (289 descriptores) sí acertaba
   (\EjDPBase\por): los modelos se equivocan en cosas distintas.
 \end{frame}
 
