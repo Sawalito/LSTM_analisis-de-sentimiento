@@ -1,0 +1,35 @@
+  crnn_fijo fold 1: acc 0.542 (68s) 
+  crnn_fijo fold 2: acc 0.579 (48s) 
+  crnn_fijo fold 3: acc 0.521 (61s) 
+  crnn_fijo fold 4: acc 0.500 (48s) 
+  crnn_fijo fold 5: acc 0.504 (51s) 
+  crnn_fijo fold 6: acc 0.533 (82s) 
+crnn_fijo                          acc  53.0 ±  2.9  f1 0.504  auc 0.867  top2  71.2
+  crnn_fijo_norm fold 1: acc 0.650 (57s) 
+  crnn_fijo_norm fold 2: acc 0.658 (54s) 
+  crnn_fijo_norm fold 3: acc 0.592 (78s) 
+  crnn_fijo_norm fold 4: acc 0.588 (77s) 
+  crnn_fijo_norm fold 5: acc 0.583 (65s) 
+  crnn_fijo_norm fold 6: acc 0.658 (71s) 
+crnn_fijo_norm                     acc  62.2 ±  3.7  f1 0.613  auc 0.916  top2  80.8
+  crnn_fijo_sin_aug fold 1: acc 0.550 (29s) 
+  crnn_fijo_sin_aug fold 2: acc 0.596 (22s) 
+  crnn_fijo_sin_aug fold 3: acc 0.487 (27s) 
+  crnn_fijo_sin_aug fold 4: acc 0.533 (23s) 
+  crnn_fijo_sin_aug fold 5: acc 0.429 (30s) 
+  crnn_fijo_sin_aug fold 6: acc 0.546 (26s) 
+crnn_fijo_sin_aug                  acc  52.4 ±  5.8  f1 0.484  auc 0.868  top2  70.8
+  crnn_fijo_norm_sin_aug fold 1: acc 0.642 (22s) 
+  crnn_fijo_norm_sin_aug fold 2: acc 0.662 (26s) 
+  crnn_fijo_norm_sin_aug fold 3: acc 0.575 (26s) 
+  crnn_fijo_norm_sin_aug fold 4: acc 0.588 (22s) 
+  crnn_fijo_norm_sin_aug fold 5: acc 0.542 (23s) 
+  crnn_fijo_norm_sin_aug fold 6: acc 0.662 (24s) 
+crnn_fijo_norm_sin_aug             acc  61.2 ±  5.1  f1 0.591  auc 0.908  top2  77.6
+  crnn_optuna_norm fold 1: acc 0.613 (447s) {'lr': 0.0007106591851092234, 'wd': 0.07114476009343425, 'filtros': 32, 'oculta': 128, 'drop': 0.34044600469728353, 'mascara': 16, 'suavizado': 0.0}
+  crnn_optuna_norm fold 2: acc 0.633 (492s) {'lr': 0.0005860557086337705, 'wd': 0.0012583637721513756, 'filtros': 128, 'oculta': 32, 'drop': 0.13634268938482047, 'mascara': 16, 'suavizado': 0.1}
+  crnn_optuna_norm fold 3: acc 0.558 (470s) {'lr': 0.0009554569497257148, 'wd': 0.019687084491490647, 'filtros': 64, 'oculta': 128, 'drop': 0.35721766040012404, 'mascara': 0, 'suavizado': 0.0}
+  crnn_optuna_norm fold 4: acc 0.579 (546s) {'lr': 0.0017118957643010942, 'wd': 0.02636046118647823, 'filtros': 128, 'oculta': 32, 'drop': 0.3817515408343437, 'mascara': 24, 'suavizado': 0.1}
+  crnn_optuna_norm fold 5: acc 0.592 (475s) {'lr': 0.0005405734086780278, 'wd': 0.0003227180772823504, 'filtros': 128, 'oculta': 64, 'drop': 0.14285807805939923, 'mascara': 16, 'suavizado': 0.1}
+  crnn_optuna_norm fold 6: acc 0.642 (545s) {'lr': 0.0009826780955298786, 'wd': 0.01968016325230323, 'filtros': 128, 'oculta': 64, 'drop': 0.20752925076688727, 'mascara': 16, 'suavizado': 0.0}
+crnn_optuna_norm                   acc  60.3 ±  3.2  f1 0.591  auc 0.908  top2  79.3

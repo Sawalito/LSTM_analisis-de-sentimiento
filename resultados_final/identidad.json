@@ -1,0 +1,11 @@
+{
+ "capa": 7,
+ "descriptores_ninguna_actor": 0.95,
+ "descriptores_ninguna_genero": 0.9916666666666668,
+ "descriptores_transductiva_actor": 0.0,
+ "descriptores_transductiva_genero": 0.23194444444444445,
+ "wavlm_ninguna_actor": 0.9993055555555556,
+ "wavlm_ninguna_genero": 1.0,
+ "wavlm_transductiva_actor": 0.0,
+ "wavlm_transductiva_genero": 0.13125
+}

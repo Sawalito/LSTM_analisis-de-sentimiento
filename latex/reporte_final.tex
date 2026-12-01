@@ -230,6 +230,15 @@ entrenamiento para 768--2048 dimensiones.
   \label{tab:optuna}
 \end{table}
 
+\paragraph{Búsqueda de la red.} La configuración elegida por Optuna cambia mucho entre folds y su resultado
+(\accCrnnOptunaNorm\,\%) no supera al de la configuración a priori (\accCrnnFijoNorm\,\%). Con 240 clips de
+validación, el error de estimación ($\approx\pm3$ puntos) es mayor que las diferencias entre configuraciones,
+así que la búsqueda tiende a elegir la que tuvo suerte en validación. La conclusión es que los
+hiperparámetros de la red no son su cuello de botella; lo único estable fue usar \emph{time masking}
+(elegido en 5 de 6 folds). La aumentación con ruido y cambio de tono aporta alrededor de un punto
+(\accCrnnFijoSinAug\,\% contra \accCrnnFijo\,\% sin normalizar), porque crea copias del mismo hablante y no
+voces nuevas.
+
 \subsection{Normalización por hablante y escenarios de uso}
 \begin{table}[H]
   \centering\small
@@ -328,17 +337,17 @@ logística de cada modelo: base (descriptores), WavLM sin normalizar y WavLM nor
         pasa de \accCnnTuned\,\% a \accCrnnFijo\,\%.
   \item \textbf{WavLM congelado y pooling sobre voz}: aporta conocimiento de miles de hablantes; el silencio
         diluía la representación (Figura~\ref{fig:capas}).
-  \item \textbf{Capa, modelo y clasificador por validación interna}: nada se fijó a mano, y las elecciones
-        son estables entre folds.
+  \item \textbf{Capa, modelo y clasificador por validación interna}: nada se fijó a mano; en los 18 folds
+        (tres regímenes) ganan WavLM Large y el pooling sobre voz, con capas intermedias (7 a 12 de 24).
 \end{itemize}
 
 \subsection{Éxitos y limitaciones}
 Las tres mayores ganancias vienen de traer conocimiento externo (WavLM), de quitar la identidad del hablante
 y de representar solo la voz. Las limitaciones son: 24 actores, voz actuada, dos frases y un idioma; la
-confusión de valencia entre emociones de igual activación (tristeza, calma y neutral; alegría y sorpresa); la
+confusión entre emociones de baja activación (neutral, calma y tristeza), que difieren sobre todo en valencia; la
 dependencia de la mejor cifra respecto a contar con audio sin etiquetar del hablante (con dos clips neutrales
-no ayuda); una varianza entre folds de 4 a 8 puntos; y, en Optuna, un objetivo medido con solo 4 actores de
-validación.
+no ayuda); una varianza entre folds de 3 a 8 puntos; y, en la red, una validación de solo 4 actores que
+hace ruidosa la búsqueda de hiperparámetros.
 
 \section{Conclusiones}
 \begin{enumerate}
@@ -359,11 +368,17 @@ Ajuste fino parcial de WavLM Large con GPU; prueba entre corpus (SAVEE, CREMA-D)
 con más audio neutral; combinación ponderada de capas; y modelado separado de activación y valencia.
 
 \section*{Reproducibilidad}
-Scripts en \texttt{scripts/}: \texttt{tune\_hyperparams.py} (características y CNN),
-\texttt{modelos\_clasicos.py}, \texttt{wavlm\_embeddings.py}, \texttt{wavlm\_clasificadores.py},
-\texttt{experimentos\_red.py}, \texttt{ejemplos.py} y \texttt{figuras\_final.py}. Resultados por fold y
-predicciones fuera de fold en \texttt{resultados\_final/}; todas las cifras del texto provienen de
-\texttt{latex/resultados\_final.tex}.
+Scripts en \texttt{scripts/}, en este orden:
+\begin{itemize}
+  \item \texttt{tune\_hyperparams.py}: características (caché) y CNN de la búsqueda original.
+  \item \texttt{modelos\_clasicos.py}: SVM y regresión logística en los tres regímenes.
+  \item \texttt{wavlm\_embeddings.py base} y \texttt{large}: embeddings congelados.
+  \item \texttt{wavlm\_clasificadores.py}: selección anidada sobre WavLM.
+  \item \texttt{experimentos\_red.py}: Conv1D+BiLSTM, ablación y Optuna.
+  \item \texttt{ejemplos.py} y \texttt{figuras\_final.py}: ejemplos, figuras y cifras.
+\end{itemize}
+Resultados por fold y predicciones fuera de fold en \texttt{resultados\_final/}; todas las cifras del texto
+provienen de \texttt{latex/resultados\_final.tex}.
 
 \section*{Referencias}
 \begin{itemize}

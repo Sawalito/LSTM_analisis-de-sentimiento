@@ -176,7 +176,7 @@
   \begin{columns}[T]
     \begin{column}{0.54\textwidth}
       \centering
-      \begin{tikzpicture}[x=0.36cm, y=0.5cm, font=\scriptsize]
+      \begin{tikzpicture}[x=0.3cm, y=0.45cm, font=\scriptsize]
         \foreach \k in {0,...,5} {
           \foreach \a in {0,...,5} {
             \pgfmathsetmacro{\c}{\a==\k ? "naranja" : "acento!35"}
@@ -248,7 +248,7 @@
 
 \begin{frame}{La CNN de la referencia: por qué falla}
   \begin{columns}[c]
-    \begin{column}{0.5\textwidth}
+    \begin{column}{0.46\textwidth}
       \includegraphics[width=\linewidth]{final_curva_cnn}\\
       \nota{\cnnTrainFinal\por{} en entrenamiento; validación máxima \cnnValMax\por.}
     \end{column}
@@ -316,13 +316,15 @@
         + norm. + Optuna anidado & \accCrnnOptunaNorm\por & \aucCrnnOptunaNorm \\
         \bottomrule
       \end{tabular}\\[0.4em]
-      \nota{La aumentación (ruido, tono 0.7 semitonos) solo ayuda sin normalizar: ambas cubren la variación
-      entre hablantes.}
+      \nota{La aumentación (ruido, tono 0.7 semitonos) aporta alrededor de un punto: copias del mismo
+      hablante no agregan voces nuevas.}\\[0.2em]
+      \footnotesize\textbf{Optuna no supera a la configuración a priori}: con 240 clips de validación, las
+      diferencias entre configuraciones son menores que el ruido y la búsqueda se ajusta a la validación.
     \end{column}
     \begin{column}{0.52\textwidth}
       \footnotesize
       \textbf{Espacio de Optuna (TPE, 12 pruebas por fold)}\\[0.2em]
-      \begin{tabular}{@{}lp{0.62\linewidth}@{}}
+      \begin{tabular}{@{}lp{0.5\linewidth}@{}}
         \toprule
         lr $\in[3\cdot10^{-4},3\cdot10^{-3}]$ & pico de OneCycle habitual con AdamW \\
         wd $\in[10^{-4},10^{-1}]$ & de casi libre a muy regularizado \\
@@ -332,8 +334,8 @@
         suavizado $\in\{0,0.1\}$ & con o sin label smoothing \\
         \bottomrule
       \end{tabular}\\[0.3em]
-      \nota{La configuración a priori entra como primera prueba. Límite: objetivo y paro temprano usan los
-      mismos 4 actores de validación.}
+      \nota{La configuración a priori entra como primera prueba. Lo único estable entre folds: time masking
+      (elegido en 5 de 6).}
     \end{column}
   \end{columns}
 \end{frame}
@@ -396,7 +398,8 @@
     \begin{column}{0.4\textwidth}
       \footnotesize
       \begin{itemize}
-        \item \textbf{Estable}: casi siempre Large, pooling sobre voz y capas intermedias.
+        \item \textbf{Estable}: en los 18 folds (3 regímenes) ganan Large y el pooling sobre voz, con capas
+              intermedias (7 a 12 de 24).
         \item El clasificador cambia entre LogReg y SVM: en este espacio la frontera es casi lineal.
         \item La estabilidad entre folds indica que la elección no es suerte de un fold.
       \end{itemize}
@@ -406,37 +409,52 @@
 
 \begin{frame}{Normalización por hablante: por qué funciona}
   \begin{columns}[T]
-    \begin{column}{0.5\textwidth}
-      \footnotesize
+    \begin{column}{0.44\textwidth}
+      \small
       $$\tilde{x} = \frac{x - \mu_{\text{actor}}}{\sigma_{\text{actor}}}$$
-      Mide cuánto se aparta cada rasgo de la forma habitual de hablar de esa persona.\\[0.4em]
-      \textbf{¿Cuánta identidad hay en los rasgos?} (LogReg)\\[0.2em]
+      Mide cuánto se aparta cada rasgo de la forma habitual de hablar de esa persona: un tono de 210\,Hz es
+      por ejemplo, alto para un hombre (mediana \foHombre\,Hz) y bajo para una mujer (\foMujer\,Hz).\\[0.5em]
+      No usa etiquetas de emoción, solo audio de la persona.
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \footnotesize
+      \textbf{¿Cuánto delatan los rasgos a quien habla?}\\[0.2em]
+      Exactitud de una LogReg que intenta adivinar al hablante (azar: 4\por{} el actor, 50\por{} el
+      género):\\[0.3em]
       \begin{tabular}{@{}lrr@{}}
         \toprule
-        & Actor (azar 4\por) & Género (azar 50\por) \\
+        Rasgos & Actor & Género \\
         \midrule
-        Descriptores & \idDescriptoresNingunaActor\por & \idDescriptoresNingunaGenero\por \\
+        289 descriptores & \idDescriptoresNingunaActor\por & \idDescriptoresNingunaGenero\por \\
         \quad normalizados & \idDescriptoresTransductivaActor\por & \idDescriptoresTransductivaGenero\por \\
         WavLM Large & \idWavlmNingunaActor\por & \idWavlmNingunaGenero\por \\
         \quad normalizado & \idWavlmTransductivaActor\por & \idWavlmTransductivaGenero\por \\
         \bottomrule
-      \end{tabular}\\[0.2em]
-      \nota{Por debajo del azar es un artefacto: cada actor queda centrado en cero.}
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \footnotesize
-      \textbf{Tres escenarios} (mismos 1392 clips)\\[0.2em]
-      \begin{tabular}{@{}llrr@{}}
-        \toprule
-        & Normalización & Acc. & AUC \\
-        \midrule
-        \tablaEscenarios
-        \bottomrule
       \end{tabular}\\[0.3em]
-      \nota{Calibración: 2 clips neutrales por actor, solo se resta la media. Transductiva: sus 60 clips
-      sin etiquetas.}
+      \nota{Sin normalizar, los rasgos son casi una huella de identidad. Que quede por debajo del azar es un
+      artefacto: cada actor queda centrado en cero.}
     \end{column}
   \end{columns}
+\end{frame}
+
+\begin{frame}{Normalización por hablante: ¿cuánto audio de la persona hace falta?}
+  \centering\small
+  \begin{tabular}{@{}llrr@{}}
+    \toprule
+    Modelo & Normalización & Accuracy (\%) & AUC \\
+    \midrule
+    \tablaEscenarios
+    \bottomrule
+  \end{tabular}\\[0.6em]
+  \raggedright\footnotesize
+  \begin{itemize}
+    \item Mismos 1392 clips en las seis filas (se excluyen los 48 de calibración).
+    \item \textbf{Calibración}: 2 clips neutrales por actor (leer dos frases neutras); con tan pocos solo se
+          resta la media. Ayuda poco a los descriptores y \textbf{empeora a WavLM}: sesga hacia neutral.
+    \item \textbf{Transductiva}: sus 60 clips sin etiquetas, con todas las emociones; es la cifra más alta,
+          pero exige bastante audio balanceado de la persona.
+    \item Para un clip aislado de alguien nuevo, la opción honesta es \textbf{no normalizar}.
+  \end{itemize}
 \end{frame}
 
 % ===================================================================== RESULTADOS
@@ -495,8 +513,8 @@
 \begin{frame}{Dónde se equivoca}
   \centering
   \includegraphics[width=0.88\linewidth]{final_confusion}\\[0.1em]
-  \footnotesize Lo que queda son confusiones de \textbf{igual activación y distinta valencia}: tristeza con
-  calma y neutral; alegría con sorpresa.
+  \footnotesize Lo que queda son confusiones de \textbf{baja activación}: neutral con calma y tristeza, y
+  tristeza con calma (y con miedo). Las emociones de alta activación son las de mayor recall.
 \end{frame}
 
 \begin{frame}{Recall y AUC por clase}
@@ -557,7 +575,7 @@
   \includegraphics[width=0.92\linewidth]{ejemplo_exito_firma}\\[0.2em]
   \footnotesize
   \texttt{\EjBArchivo}: \EjBReal{} (intensidad \EjBIntensidad), actor \EjBActor. Los tres modelos aciertan; el
-  mejor con \EjBPReal\por. La frase se alarga (más de 3\,s de voz, contra \durVozMedia\,s de media) con
+  mejor con \EjBPReal\por. La frase se alarga (unos 2.5\,s de voz, contra \durVozMedia\,s de media) con
   contornos de tono marcados y pausas: rasgos que el EDA ya asociaba al asco (la emoción más lenta).
 \end{frame}
 
@@ -622,8 +640,8 @@
           \item 24 actores, voz actuada, 2 frases, un idioma.
           \item La valencia se confunde con igual activación.
           \item La mejor cifra usa 60 clips sin etiquetar del hablante; con 2 neutrales no ayuda.
-          \item Varianza entre folds de 4--8 puntos: hay actores difíciles.
-          \item Optuna valida con 4 actores (ruido de $\approx\pm$3 puntos).
+          \item Varianza entre folds de 3--8 puntos: hay actores difíciles.
+          \item Validar la red con 4 actores es ruidoso: Optuna no superó a la configuración a priori.
         \end{itemize}
       \end{alertblock}
     \end{column}
