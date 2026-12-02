@@ -1,0 +1,14 @@
+  [ninguna] fold 1: wd 0.0001, 52 épocas, interna 0.819, prueba 0.867 (60s)
+  [ninguna] fold 2: wd 0.0001, 31 épocas, interna 0.801, prueba 0.921 (59s)
+  [ninguna] fold 3: wd 0.0001, 22 épocas, interna 0.816, prueba 0.829 (68s)
+  [ninguna] fold 4: wd 0.0001, 50 épocas, interna 0.839, prueba 0.783 (66s)
+  [ninguna] fold 5: wd 0.1, 53 épocas, interna 0.838, prueba 0.796 (68s)
+  [ninguna] fold 6: wd 0.1, 38 épocas, interna 0.828, prueba 0.808 (66s)
+capas_ponderadas_ninguna           acc  83.4 ±  5.2  f1 0.827  auc 0.980  top2  94.0
+  [transductiva] fold 1: wd 0.0001, 53 épocas, interna 0.890, prueba 0.908 (68s)
+  [transductiva] fold 2: wd 0.0001, 50 épocas, interna 0.870, prueba 0.938 (56s)
+  [transductiva] fold 3: wd 0.0001, 33 épocas, interna 0.871, prueba 0.929 (56s)
+  [transductiva] fold 4: wd 0.0001, 22 épocas, interna 0.882, prueba 0.858 (62s)
+  [transductiva] fold 5: wd 0.0001, 22 épocas, interna 0.903, prueba 0.833 (60s)
+  [transductiva] fold 6: wd 0.0001, 15 épocas, interna 0.892, prueba 0.875 (55s)
+capas_ponderadas_transductiva      acc  89.0 ±  4.1  f1 0.889  auc 0.991  top2  97.4
