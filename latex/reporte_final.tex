@@ -477,7 +477,7 @@ instanciando las redes con PyTorch.
 \section{Extracción de rasgos}\label{ap:rasgos}
 \paragraph{Lectura del audio.} Para los rasgos clásicos y la red, cada WAV se remuestrea a 22\,050\,Hz en
 mono y se toma una ventana fija de 2.5\,s que empieza en 0.6\,s (relleno con ceros si el clip es más corto);
-así se omite casi todo el silencio inicial (\silInicio\,s en promedio según el EDA). Ventana de análisis de
+así se omite la mayor parte del silencio inicial (\silInicio\,s en promedio según el EDA). Ventana de análisis de
 2048 muestras (92.9\,ms) y salto de 512 (23.2\,ms), lo que da 108 cuadros. Para WavLM, el audio completo se
 remuestrea a 16\,kHz, como exige el modelo.
 
@@ -614,7 +614,7 @@ paso usa etiquetas de emoción.
     \bottomrule
   \end{tabular}
   \caption{Accuracy (\%) en cada fold externo; el encabezado indica los actores de prueba. Los folds 4 y 5
-  son los más difíciles para los modelos con WavLM.}
+  El fold 5 tiene la menor accuracy en todas las filas con WavLM (empatado con el 4 sin normalizar).}
 \end{table}
 
 \begin{table}[H]
@@ -687,7 +687,8 @@ paso usa etiquetas de emoción.
     \bottomrule
   \end{tabular}
   \caption{Calibración con $n$ clips sin etiquetar por actor de prueba: media $\pm$ desviación entre folds de
-  10 repeticiones (una sola con $n=60$). Con 8 clips o más, ambas variantes superan a no normalizar.}
+  10 repeticiones (una sola con $n=60$). Con 8 clips se iguala a no normalizar; con 16 o más se le supera por
+  unos 3 puntos.}
 \end{table}
 
 \begin{table}[H]
