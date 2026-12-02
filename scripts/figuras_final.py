@@ -95,7 +95,7 @@ def comparacion(s):
     ax.barh(y, d.acc * 100, xerr=d.sd * 100, color=col, height=0.62,
             error_kw={"ecolor": INK2, "elinewidth": 1, "capsize": 2})
     for i, (a, sd, auc) in enumerate(zip(d.acc, d.sd, d.auc)):
-        ax.text(a * 100 + sd * 100 + 1, i, f"{a*100:.1f} %  ·  AUC {auc:.3f}", va="center", fontsize=8.5)
+        ax.text(a * 100 + sd * 100 + 1, i, f"{a*100:.1f} %" + ("  ·  sin AUC" if np.isnan(auc) else f"  ·  AUC {auc:.3f}"), va="center", fontsize=8.5)
     ax.set_yticks(y, [NOMBRES[m] for m in d.index], fontsize=9); ax.set_xlim(0, 118)
     ax.axvline(12.5, color=INK2, lw=1, ls="--")
     ax.set_xlabel("accuracy con actores no vistos (media ± desv., 6 folds)"); ax.grid(axis="y", visible=False)
