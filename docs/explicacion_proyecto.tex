@@ -1,0 +1,738 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{amsmath}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../latex/figures/}}
+\definecolor{acento}{HTML}{1C5CAB}
+\definecolor{suave}{HTML}{EEF3FA}
+\definecolor{aviso}{HTML}{FFF4E5}
+\definecolor{avisoborde}{HTML}{E08A00}
+\hypersetup{colorlinks=true,linkcolor=acento,urlcolor=acento}
+\setlist{itemsep=2pt}
+\setlength{\emergencystretch}{3em}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Reconocimiento de emociones en la voz}
+\fancyhead[R]{\small Guía de estudio y guion}
+\fancyfoot[C]{\thepage}
+
+\newcommand{\pct}{\,\%}
+\newtcolorbox{nota}{colback=suave,colframe=acento,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{cuidado}{colback=aviso,colframe=avisoborde,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{guion}{colback=white,colframe=acento,boxrule=0.8pt,arc=2pt,left=8pt,right=8pt,top=6pt,bottom=6pt,
+  leftrule=3pt}
+% miniatura de una diapositiva de la versión resumida
+\newcommand{\diapo}[1]{\IfFileExists{../presentacion_final_resumida.pdf}{%
+  \begin{center}\fbox{\includegraphics[page=#1,width=0.62\linewidth]{../presentacion_final_resumida.pdf}}\end{center}}{}}
+
+\title{\textbf{Reconocimiento de emociones en la voz}\\[4pt]
+\large Guía de estudio del proyecto y guion de las diapositivas 18 a 25}
+\author{Saúl Rojas \and Karol Cisneros \and Mónica Gonzalez}
+\date{\today}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+Guía para preparar la presentación final. Contiene:
+\begin{enumerate}
+  \item La revisión de \texttt{presentacion\_final\_resumida.pdf} contra los puntos que pide la entrega.
+  \item El proyecto explicado paso a paso: datos, protocolo y normalización.
+  \item Cada modelo con sus decisiones de diseño, y por qué a la SVM le va bien.
+  \item Los ejemplos concretos.
+  \item Las conclusiones importantes con su contexto, las limitaciones con su causa y las sugerencias.
+  \item Preguntas probables con su respuesta.
+  \item El guion hablado de las diapositivas 18 a 25.
+\end{enumerate}
+Todas las cifras salen de \texttt{resultados\_final/} y coinciden con el reporte y la presentación.
+Salvo que se diga otra cosa, son accuracy con actores no vistos, promedio de 6 folds.
+
+\tableofcontents
+\clearpage
+
+% =====================================================================
+\section{Revisión de la presentación resumida (25 diapositivas)}
+
+\begin{table}[H]
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.2\linewidth}p{0.11\linewidth}p{0.11\linewidth}L@{}}
+\toprule
+Punto que pide la entrega & ¿Se cumple? & Dónde & Observación \\
+\midrule
+Casos de éxito & Sí, pero solo uno & Diap.~22 & La rúbrica dice ``casos'' en plural. Conviene recuperar el
+  ejemplo de \textbf{asco} de la versión larga (éxito por firma acústica: los tres modelos aciertan). \\
+Ejemplos concretos & Sí & Diap.~22--23 & Cada ejemplo trae archivo, actor, espectrograma, probabilidades y la
+  predicción de los tres modelos. \\
+Áreas de posible mejora & Sí, pero solo una & Diap.~23 & Falta el \textbf{error con mucha confianza}: miedo
+  predicho como tristeza con 99.4\pct, que la LogReg base sí acertaba. Justifica la sugerencia de combinar
+  modelos. Las diap.~20--21 muestran los errores en agregado. \\
+Justificación del diseño & Sí & Diap.~6, 8, 9, 11, 16, 24 & La tabla de la diap.~24 resume bien decisión y
+  evidencia. Se quitó la tabla que justifica cada hiperparámetro de la red; la respuesta está en la
+  sección~\ref{sec:red}. \\
+A qué se deben los éxitos & Sí & Diap.~24 & Conocimiento externo, quitar al hablante, usar solo la voz,
+  metodología. \\
+A qué se deben las limitaciones & Parcial & Diap.~25 & Se enumeran, pero casi no se dice su causa. Falta:
+  (a) por qué cae en SAVEE (acento, micrófono, frases y estilo de actuación); (b) por qué la valencia es
+  difícil (pistas acústicas sutiles y frases neutras); (c) por qué varía tanto entre folds (actores
+  atípicos). Basta media línea por cada una. \\
+Conclusiones & Sí & Diap.~25 & Son 5 y son claras. Se puede añadir ``la activación está casi resuelta
+  (96.0\pct)''. \\
+Sugerencias de mejora & Débil & Diap.~25 & Solo 3, en una línea al pie. Faltan dos que salen de los propios
+  resultados: \textbf{calibración con unos 16 clips} del hablante y \textbf{combinar modelos} con errores
+  distintos. Conviene presentarlas como lista. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{Errores o detalles a corregir}
+\begin{enumerate}
+  \item \textbf{Diap.~18: aparece ``AUC nan''} en las barras de la LogReg y la CNN sobre el vector plano.
+        Esos modelos vienen de la búsqueda original, que no guardó probabilidades. La figura
+        \texttt{final\_comparacion} ya está corregida y dice ``sin AUC''; hay que recompilar la versión
+        resumida con la figura nueva.
+  \item \textbf{Diap.~13 contra diap.~14}: la diap.~13 da 88.7\pct{} y 83.0\pct, y la diap.~14 da
+        88.4\pct{} y 82.8\pct. No es un error: la diap.~13 se mide sobre 1392 clips (sin los 48 de
+        calibración), para comparar los tres escenarios con los mismos clips. Es una pregunta probable.
+  \item \textbf{Diap.~17--18}: las capas ponderadas (89.0\pct) encabezan la tabla, pero el mejor modelo es
+        la selección anidada (88.4\pct). Las capas ponderadas no ganan de forma consistente (4 de 6 folds con
+        normalización y 2 de 6 sin ella): es un empate, y la cifra principal es la del procedimiento fijado de
+        antemano.
+\end{enumerate}
+
+% =====================================================================
+\section{El proyecto paso a paso}
+
+\subsection{Qué problema resolvemos}
+Dado un clip de voz de \textbf{una persona que el modelo nunca escuchó}, decir cuál de 8 emociones expresa:
+neutral, calma, alegría, tristeza, enojo, miedo, asco o sorpresa.
+\begin{itemize}
+  \item Es \textbf{clasificación multiclase}, no regresión: las etiquetas son categorías sin orden y RAVDESS
+        no trae valores continuos (como un ``nivel de agrado del 1 al 10'').
+  \item Azar: 12.5\pct.
+\end{itemize}
+
+\paragraph{Métricas} (todas se calculan en cada fold y se promedian):
+\begin{itemize}
+  \item \textbf{Accuracy}: ¿la emoción con más puntaje es la correcta?
+  \item \textbf{F1 macro}: lo mismo, pero cada emoción pesa igual; importa porque neutral tiene la mitad de
+        clips (96 contra 192).
+  \item \textbf{AUC macro uno contra el resto}: ¿la clase correcta recibe más puntaje que las demás, sin
+        importar el umbral? Mide si el modelo \emph{ordena} bien.
+  \item \textbf{Top-2}: ¿la correcta está entre las dos primeras?
+\end{itemize}
+
+\begin{nota}
+\textbf{AUC alto con accuracy baja.} La SVM base tiene AUC 0.864 pero accuracy 51.6\pct. Casi siempre pone la
+emoción correcta ``arriba'', pero no en primer lugar: la confunde con una vecina de energía parecida (top-2 =
+73.0\pct). El AUC premia ordenar bien; la accuracy exige ganar.
+\end{nota}
+
+\subsection{Datos}
+\begin{itemize}
+  \item \textbf{Corpus}: RAVDESS, 1440 clips de habla actuada de 24 actores (12 mujeres y 12 hombres) y 2
+        frases en inglés.
+  \item \textbf{Diseño}: 8 emociones $\times$ 2 intensidades $\times$ 2 repeticiones; neutral no tiene
+        intensidad fuerte, por eso tiene menos clips.
+  \item \textbf{Formato}: WAV a 48\,kHz, de 2.9 a 5.3\,s, con las etiquetas codificadas en el nombre del
+        archivo.
+  \item \textbf{Almacenamiento}: el audio está en un bucket de Supabase y los metadatos en una tabla de solo
+        lectura; el código descarga bajo demanda.
+\end{itemize}
+
+\begin{table}[H]
+\small
+\begin{tabularx}{\linewidth}{@{}LL@{}}
+\toprule
+Hallazgo del EDA & Decisión que provocó \\
+\midrule
+Neutral tiene la mitad de clips & Reportar F1 macro además de accuracy \\
+$\approx$50\pct{} de cada clip es silencio & Promediar solo sobre los tramos con voz \\
+La energía es el descriptor que más separa ($\varepsilon^2=0.446$), pero ninguno separa las 8 clases & Modelos
+  multivariados, no reglas por umbral \\
+Los ``atípicos'' de energía son emociones intensas & Conservarlos: son información, no ruido \\
+En el t-SNE, los puntos se agrupan por hablante y género, no por emoción (F0 de 149\,Hz en hombres contra
+  257\,Hz en mujeres) & Evaluar con actores no vistos y normalizar por hablante \\
+\bottomrule
+\end{tabularx}
+\end{table}
+El último hallazgo es el más importante del proyecto: \textbf{la voz de cada persona pesa más que su
+emoción}. Casi todas las decisiones posteriores salen de ahí.
+
+\subsection{Protocolo de evaluación}
+\paragraph{El problema de la referencia de Kaggle.} Reportaba $\approx$90\pct{} porque aumentaba los datos
+\emph{antes} de dividir y mezclaba hablantes. Copias casi idénticas de un mismo clip caían en entrenamiento y
+en prueba, así que el modelo reconocía a la persona y la grabación, no la emoción. Con actores no vistos, su
+CNN baja a 34--43\pct.
+
+\textbf{Nuestro protocolo: validación cruzada anidada por actor.}\par
+\begin{nota}
+\small
+\textbf{24 actores en 6 bloques de 4} (1--4, 5--8, \dots, 21--24). Para cada bloque (fold externo):
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{prueba}: esos 4 actores, que se usan una sola vez, al final;
+  \item \textbf{entrenamiento}: los otros 20. Dentro de ellos, una validación interna
+        (\texttt{GroupKFold(5)} por actor) elige todo: capa, pooling, clasificador, $C$, $\gamma$,
+        épocas\dots;
+  \item se reentrena con los 20 y se mide en los 4 de prueba.
+\end{itemize}
+\end{nota}
+\begin{itemize}
+  \item \textbf{Por actor}: la prueba siempre es una persona nueva, que es el caso de uso real.
+  \item \textbf{Anidada}: si eligiéramos hiperparámetros mirando la prueba, la cifra sería optimista; la
+        prueba solo se toca una vez.
+  \item \textbf{Cifra principal fijada de antemano}: se reporta el \emph{procedimiento} ``elegir con
+        validación interna'', no el mejor de los modelos probados. Por eso el mejor modelo es 88.4\pct{} y no
+        89.0\pct.
+  \item \textbf{Sin fuga}: la aumentación y el escalado se ajustan solo con entrenamiento.
+\end{itemize}
+
+\subsection{Cuatro representaciones del audio}
+\begin{table}[H]
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.2\linewidth}Lp{0.27\linewidth}@{}}
+\toprule
+Representación & Qué es & Para qué \\
+\midrule
+\textbf{Vector plano} (2376) & Por cada uno de 108 cuadros de $\approx$23\,ms: ZCR (qué tan ``ruidosa'' es la
+  señal), RMS (energía) y 20 MFCC (forma del espectro, el ``timbre''), todo concatenado & Es la entrada de la
+  CNN de Kaggle \\
+\textbf{289 descriptores} & Media y desviación en el tiempo de 40 MFCC, sus deltas (cómo cambian), energía, ZCR,
+  contraste espectral, croma, centroide (brillo), rolloff y log-F0 (tono) & Resumen compacto; no importa
+  \emph{cuándo} ocurre algo \\
+\textbf{Secuencia} $22\times108$ & Los mismos 2376 valores como 22 canales a lo largo de 108 instantes & Darle
+  a la red un eje temporal real \\
+\textbf{WavLM congelado} & Capas internas de un transformer preentrenado con 94 mil horas de habla,
+  promediadas en el tiempo & Traer conocimiento de miles de voces, que 24 actores no dan \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Normalización por hablante}
+\[
+  \tilde{x} = \frac{x-\mu_{\text{actor}}}{\sigma_{\text{actor}}}
+\]
+A cada rasgo se le resta el promedio \emph{de esa persona} y se divide entre su desviación. En vez de ``este
+clip tiene un tono de 210\,Hz'', el modelo ve ``este clip tiene un tono más alto de lo normal \textbf{para
+esta persona}''. Un tono de 210\,Hz es alto para un hombre (mediana 149\,Hz) y bajo para una mujer (257\,Hz).
+\begin{itemize}
+  \item \textbf{No usa etiquetas de emoción}, solo audio de la persona.
+  \item \textbf{Evidencia de que hace falta}: una LogReg adivina \emph{qué actor habla} (entre 24) con
+        95.0\pct{} usando los descriptores y con 99.9\pct{} usando WavLM. Los rasgos son casi una huella de
+        identidad; normalizados, esa información desaparece.
+  \item \textbf{Tres escenarios}:
+        \begin{itemize}
+          \item \emph{ninguna}: un clip aislado de alguien nuevo;
+          \item \emph{transductiva}: 60 clips sin etiquetar de la persona, el caso favorable;
+          \item \emph{calibración}: solo 2 clips neutrales; solo se resta la media, porque con 2 clips la
+                desviación es ruido.
+        \end{itemize}
+  \item \textbf{¿Cuánto audio hace falta?} Con $n$ clips al azar de la persona, restando solo la media:
+        70.9\pct{} con 2 clips (peor que no normalizar), 83.7\pct{} con 8 (empata), 86.0\pct{} con 16 y
+        87.7\pct{} con 60, contra 82.9\pct{} sin normalizar. \textbf{Con unos 16 clips ya conviene
+        normalizar.}
+\end{itemize}
+
+% =====================================================================
+\section{Los modelos, uno por uno}
+
+\subsection{CNN de la referencia (línea base): 39.2\,\%}
+\begin{itemize}
+  \item \textbf{Qué es}: 5 bloques Conv1D, ReLU, BatchNorm y MaxPool, más una capa densa de 512, sobre el
+        vector plano. Tiene 656\,312 parámetros, el 94\pct{} en la capa densa.
+  \item \textbf{Por qué falla}:
+  \begin{enumerate}
+    \item \emph{La convolución no recorre el tiempo.} Una Conv1D supone que valores vecinos son instantes
+          contiguos. En el vector plano
+          \[[\mathrm{ZCR}(108)\,|\,\mathrm{RMS}(108)\,|\,\mathrm{MFCC}_1(t_1)\dots\mathrm{MFCC}_{20}(t_1)\,|\,
+          \mathrm{MFCC}_1(t_2)\dots]\]
+          un filtro de tamaño 5 mezcla coeficientes distintos y cada 20 valores
+          salta de cuadro. El ``patrón local'' que busca no existe.
+    \item \emph{Memoriza.} Llega a 100\pct{} en entrenamiento y a 43\pct{} como máximo en validación: con
+          $\approx$960 clips y 656 mil parámetros, aprende a reconocer clips, no emociones.
+  \end{enumerate}
+  \item \textbf{Decisión}: no rediseñarla, sino reemplazarla por una red con la entrada bien formada. Una
+        simple LogReg sobre el mismo vector ya la supera (45.1\pct).
+\end{itemize}
+
+\subsection{Regresión logística sobre 289 descriptores: 51.1\,\%; normalizada, 60.0\,\%}
+\begin{itemize}
+  \item \textbf{Qué es}: un modelo lineal. Para cada emoción calcula una suma ponderada de los 289 rasgos y
+        las convierte en probabilidades con softmax.
+  \item \textbf{Hiperparámetro}: solo $C$, el inverso de la regularización ($C$ chico: pesos chicos, modelo
+        más simple). La rejilla va de $10^{-4}$ a 1, cinco órdenes de magnitud, de casi constante a casi sin
+        regularizar.
+  \item \textbf{Qué eligió la validación}: $C=0.01$ en 5 de 6 folds, es decir, mucha regularización, lo
+        esperable con $\approx$1000 clips y 289 rasgos.
+  \item \textbf{Por qué está}: es la referencia más simple posible, y como da probabilidades bien calibradas
+        se usa en los ejemplos y en las curvas ROC.
+\end{itemize}
+
+\subsection{SVM con kernel RBF sobre 289 descriptores: 51.6\,\%; normalizada, 60.3\,\%}
+\begin{itemize}
+  \item \textbf{Qué es}: busca la frontera entre clases que deja el \textbf{mayor margen} posible con los
+        ejemplos más cercanos (los vectores de soporte). Con kernel RBF la frontera puede curvarse; la
+        similitud entre dos clips es $\exp(-\gamma\,\lVert x-x'\rVert^2)$.
+  \item \textbf{Hiperparámetros}:
+        \begin{itemize}
+          \item $C\in\{1,3,10,30\}$: cuánto castigar los errores de entrenamiento. Un $C$ grande ajusta más;
+                uno chico tolera errores a cambio de un margen amplio.
+          \item $\gamma\in\{10^{-4},3\cdot10^{-4},10^{-3},3\cdot10^{-3}\}$: qué tan local es la similitud.
+                Con $\gamma$ grande cada clip solo se parece a sí mismo (memoriza); con $\gamma$ chico la
+                frontera es suave, casi lineal. La rejilla parte de $1/289\approx3.5\cdot10^{-3}$, el valor
+                estándar con datos estandarizados, y baja un orden de magnitud.
+        \end{itemize}
+  \item \textbf{Qué eligió la validación}: $C=3$ y $\gamma=10^{-3}$ en 5 de 6 folds, un $\gamma$ menor que
+        el estándar. La validación prefirió una frontera suave.
+\end{itemize}
+
+\subsubsection*{¿Por qué a la SVM le va tan bien?}
+Primero hay que precisar qué tan bien. Con los 289 descriptores la SVM saca 51.6\pct: cuatro veces el azar y
+12 puntos más que la CNN de Kaggle, pero lejos del 88\pct{} del mejor modelo. Lo notable es que un modelo
+clásico le gane con claridad a una red neuronal. Las razones:
+\begin{enumerate}
+  \item \textbf{Hay pocos datos y la SVM controla su complejidad.} Hay $\approx$960 clips de entrenamiento
+        por fold. La CNN tiene 656 mil parámetros libres y memoriza. A la SVM la limita el margen: solo
+        importan los clips cercanos a la frontera, y $C$ y $\gamma$, elegidos por validación, evitan que se
+        ajuste al ruido.
+  \item \textbf{Su optimización es convexa.} Tiene una única solución óptima: no hay mínimos locales, tasa
+        de aprendizaje, épocas ni semillas. Con dos hiperparámetros la búsqueda en rejilla es exhaustiva y
+        estable; la red tiene unos 7 hiperparámetros que interactúan y resultados que cambian con la semilla.
+  \item \textbf{Recibe una buena representación.} Los 289 descriptores ya hacen el trabajo difícil: resumen
+        el clip en estadísticas que no dependen de cuándo empieza la voz e incluyen el tono (F0), que el
+        vector plano no tiene. La CNN tenía que descubrir esa estructura sola, y con la entrada mal formada.
+  \item \textbf{La pérdida hinge es robusta.} Los clips bien clasificados con margen no influyen, y los
+        atípicos (emociones muy intensas) pesan menos que en un modelo que intenta ajustarlo todo.
+\end{enumerate}
+
+\begin{nota}
+\textbf{Evidencia clave: no es la SVM, es la representación.} En todos los casos, la regresión logística, que
+es lineal, queda prácticamente igual que la SVM:
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Representación & LogReg & SVM \\
+\midrule
+289 descriptores & 51.1\pct & 51.6\pct \\
+289 descriptores + norm. & 60.0\pct & 60.3\pct \\
+WavLM (representación elegida) + norm. & 88.0\pct & 87.8\pct \\
+\bottomrule
+\end{tabular}
+\end{center}
+Además, sobre WavLM la validación eligió siempre el $\gamma$ más chico de la rejilla ($0.3/d$), es decir, una
+frontera casi lineal. Cuando los rasgos son buenos, las clases quedan casi linealmente separables y basta un
+clasificador simple y bien regularizado. Lo que mueve la aguja es la \textbf{representación} y la
+\textbf{normalización}, no la complejidad del clasificador.
+\end{nota}
+
+\subsection{Red Conv1D + BiLSTM sobre la secuencia: 53.0\,\%; normalizada, 62.2\,\%}\label{sec:red}
+Es la red ``bien hecha'' que reemplaza a la CNN. Tiene 96\,520 parámetros, 7 veces menos que la CNN.
+\begin{table}[H]
+\small\centering
+\begin{tabular}{@{}lr@{}}
+\toprule
+Capa & Salida \\
+\midrule
+Entrada: ZCR, RMS, MFCC$_{1..20}$ en el tiempo & $22\times108$ \\
+Conv1D 64 filtros, kernel 5, BatchNorm, ReLU, Dropout 0.2 & $64\times108$ \\
+Conv1D 64 filtros, kernel 5, BatchNorm, ReLU, MaxPool 2 & $64\times54$ \\
+BiLSTM, 64 unidades por dirección & $54\times128$ \\
+Media y máximo en el tiempo & 256 \\
+Dropout 0.3, lineal de salida & 8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.33\linewidth}L@{}}
+\toprule
+Decisión & Por qué \\
+\midrule
+Reacomodar el vector como 22 canales $\times$ 108 cuadros & Corrige el error de la CNN: ahora la convolución
+  recorre el tiempo \\
+Kernel 5 $\approx$ 115\,ms & Del orden de una sílaba: patrones locales de energía y timbre \\
+BiLSTM & La emoción vive en la \textbf{prosodia} de la frase (cómo suben y bajan el tono y la energía); la LSTM
+  lee la secuencia en ambas direcciones \\
+Pooling de media y máximo & La media da el tono general y el máximo el momento más intenso; no importa dónde
+  empieza la voz \\
+Sin capa densa grande & Le quita capacidad de memorizar (la densa era el 94\pct{} de la CNN) \\
+Time masking (SpecAugment) & Borra al azar hasta 16 cuadros ($\approx$370\,ms): obliga a no depender de un
+  instante \\
+Suavizado de etiquetas 0.1 & Evita confianza excesiva entre emociones parecidas \\
+AdamW con weight decay $10^{-2}$ & Regularización fuerte para pocos hablantes \\
+OneCycle con lr pico $2\cdot10^{-3}$ & Sube y baja la tasa de aprendizaje; es el estándar en redes pequeñas \\
+Paro temprano: 40 épocas, paciencia 10 & 4 actores de validación deciden cuándo parar \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Hiperparámetros: a priori y Optuna.} La configuración a priori se fijó con las razones de la
+tabla, antes de ver la prueba. Después, Optuna (búsqueda bayesiana TPE, 12 pruebas por fold, con la
+configuración a priori como primera) buscó dentro de cada fold. En validación siempre encontró algo mejor, hasta
+10 puntos más, pero en prueba quedó por debajo en 5 de 6 folds (60.3\pct{} contra 62.2\pct). Con solo 240
+clips de validación, el error de estimación ($\approx\pm3$ puntos) es mayor que las diferencias entre
+configuraciones, y la búsqueda elige ``la que tuvo suerte''. \textbf{Los hiperparámetros no son el cuello de
+botella de la red.}
+
+\paragraph{Ablación.} Normalizar aporta unos 9 puntos. La aumentación (ruido y $+0.7$ semitonos) aporta
+alrededor de uno: son copias del mismo hablante, no voces nuevas.
+
+\paragraph{¿Por qué la red no llega más lejos?} Aprende desde cero con 24 voces y no tiene de dónde sacar
+conocimiento general sobre cómo suena la gente. Eso es justo lo que aporta WavLM.
+
+\subsection{WavLM congelado + clasificador (el mejor modelo): 88.4\,\%; sin normalizar, 82.8\,\%}
+\textbf{Qué es WavLM.} Un transformer de Microsoft preentrenado \emph{sin etiquetas} con 94 mil horas de
+habla. Aprendió a predecir partes ocultas del audio, y para eso tuvo que aprender cómo suena la voz humana.
+Hay dos tamaños: Base+ (12 capas de 768 dimensiones) y Large (24 capas de 1024).
+
+\begin{table}[H]
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.3\linewidth}L@{}}
+\toprule
+Decisión & Por qué \\
+\midrule
+WavLM y no un modelo de emociones & Los modelos ya ajustados para emociones (emotion2vec, checkpoints
+  ``-ravdess'') pudieron haber visto RAVDESS, y eso sería fuga. WavLM no lo vio \\
+Congelado (no se reentrena) & Ajustar de 95 a 300 millones de parámetros con 24 hablantes sobreajustaría;
+  además, sin GPU no es viable \\
+Capas intermedias & Las primeras capas codifican acústica cruda y las últimas, fonemas y palabras; la
+  emoción (prosodia y timbre) vive en medio. No lo supusimos: lo eligió la validación \\
+Pooling solo sobre la voz & La mitad del clip es silencio; promediarlo diluye la representación \\
+Clasificador simple & $\approx$1000 ejemplos para 1024--2048 dimensiones: un modelo complejo encima
+  sobreajustaría \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Selección anidada en dos etapas} (dentro de cada fold):
+\begin{enumerate}
+  \item \textbf{Representación}: modelo (Base+ o Large) $\times$ pooling (todo el clip o solo la voz; media o
+        media y desviación) $\times$ capa (todas). Cada combinación se puntúa con una LogReg,
+        $C\in\{10^{-3},10^{-2},10^{-1}\}$.
+  \item \textbf{Clasificador} sobre la representación ganadora: LogReg (7 valores de $C$), SVM-RBF
+        ($C\in\{1,3,10,30\}$, $\gamma\in\{0.3,1,3\}/d$) o un MLP de una capa (128 o 256 neuronas, 4 valores
+        de $\alpha$).
+\end{enumerate}
+\textbf{Qué eligió}: en los \textbf{18 de 18} folds (6 folds $\times$ 3 regímenes) ganó WavLM Large con
+pooling sobre la voz y una capa intermedia (de la 7 a la 12 de 24). Que la elección sea tan estable indica
+que es real, no suerte. El clasificador alternó entre LogReg y SVM (con el $\gamma$ mínimo), con resultados
+casi iguales; el MLP quedó debajo.
+
+\begin{table}[H]
+\small\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Métrica & Con normalización & Sin normalización \\
+\midrule
+Accuracy & 88.4 $\pm$ 5.1\pct & 82.8 $\pm$ 6.2\pct \\
+F1 macro & 0.879 & 0.822 \\
+AUC macro & 0.987 & 0.979 \\
+Top-2 & 96.7\pct & 93.4\pct \\
+\bottomrule
+\end{tabular}
+\caption{El mejor modelo gana a la SVM base en 6 de 6 folds.}
+\end{table}
+
+\subsection{Variantes cercanas (sugerencias implementadas)}
+\begin{itemize}
+  \item \textbf{Capas ponderadas (estilo SUPERB)}: en vez de elegir una capa, aprende un peso por capa junto
+        con un clasificador lineal. Da 89.0\pct{} con normalización y 83.4\pct{} sin ella, un
+        \emph{empate} con elegir una capa (gana 4 de 6 y 2 de 6 folds). Los pesos se concentran en las
+        capas intermedias, lo que confirma la elección de la validación.
+  \item \textbf{Promedio fijo de Base+ y Large}: 88.5\pct; también empata.
+  \item \textbf{Prueba entre corpus (SAVEE)}: se entrenó con RAVDESS (7 emociones, sin calma) y se probó en
+        SAVEE (4 hombres británicos) sin reentrenar. La accuracy baja de 84.9\pct{} a 50.0\pct{} sin normalizar
+        y de 89.8\pct{} a 50.2\pct{} normalizada; el AUC queda en 0.869--0.889 (azar: 14.3\pct). El modelo
+        sigue ordenando razonablemente, pero sus fronteras no se trasladan a otro acento, otras frases y otro
+        estilo de actuación.
+\end{itemize}
+
+\subsection{La escalera completa}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\linewidth]{final_escalera}
+  \caption{Aporte de cada decisión, con los mismos 6 folds en todos los pasos: 39.2\pct{} $\to$ 51.6\pct{}
+  (+12.4) $\to$ 60.3\pct{} (+8.7) $\to$ 82.8\pct{} (+22.6) $\to$ 88.4\pct{} (+5.6).}
+\end{figure}
+
+% =====================================================================
+\section{Ejemplos concretos}
+Para mostrar probabilidades reales se usa la variante con regresión logística de cada modelo (88.0\pct,
+prácticamente igual a la selección completa). Los casos se eligieron con criterios fijos, no a mano.
+\begin{enumerate}
+  \item \textbf{Éxito por normalización}: neutral, actor 19. El modelo base predice alegría y WavLM sin
+        normalizar, tristeza; con normalización, neutral con 98.6\pct. Su forma de decir ``neutral'' se
+        parecía a otras emociones \emph{de otros actores}; medida contra su propia voz, deja de parecerlo.
+  \item \textbf{Éxito por firma acústica}: asco. Los tres modelos aciertan: frase alargada, contornos de tono
+        marcados y pausas. El asco fue la emoción más lenta en el EDA.
+  \item \textbf{Área de mejora, valencia}: tristeza, actor 11. El mejor modelo duda entre calma (50.5\pct) y
+        tristeza (41.1\pct): ambas tienen poca energía y tono bajo, y la frase es neutra.
+  \item \textbf{Área de mejora, error con confianza}: miedo con una entrega ``quebrada'' (una palabra, una
+        pausa de cerca de un segundo y el resto). El mejor modelo dice tristeza con 99.4\pct, mientras que la
+        LogReg base acertaba (46.5\pct{} a miedo). Sugiere combinar modelos con errores distintos.
+\end{enumerate}
+
+% =====================================================================
+\section{Conclusiones importantes, con su contexto}
+\begin{enumerate}
+  \item \textbf{Es clasificación multiclase, y medirla bien lo cambia todo.} El ``90\pct'' de la referencia
+        era un artefacto de la fuga: con hablantes nuevos y selección anidada, la misma CNN da 39\pct.
+        \emph{Contexto}: sin un protocolo limpio, cualquier comparación entre modelos habría sido engañosa.
+  \item \textbf{La CNN falla por la entrada, no por falta de ajuste.} Con un eje temporal real sube a
+        53\pct, y la búsqueda de hiperparámetros no ayuda. \emph{Contexto}: antes de afinar un modelo hay que
+        revisar si el dato tiene la forma que el modelo supone.
+  \item \textbf{La normalización por hablante es la mejora más general.} Sube todos los modelos en todos los
+        folds: +8.7 la SVM, +9.2 la red y +5.6 WavLM. \emph{Contexto}: los rasgos identifican al actor con
+        95--100\pct; la identidad es el principal confusor. \emph{Límite práctico}: requiere unos 16 clips
+        sin etiquetar de la persona; con un clip aislado, lo honesto es no normalizar (82.8\pct).
+  \item \textbf{El salto grande viene del conocimiento externo.} Con WavLM congelado se pasa de 60\pct{} a
+        83--88\pct. \emph{Contexto}: 24 voces no bastan para aprender cómo suena la gente, y un modelo que
+        escuchó miles de voces aporta justo eso. La complejidad del clasificador casi no importa (LogReg,
+        SVM y MLP quedan cerca).
+  \item \textbf{Lo que falta es la valencia, no la activación.} El mejor modelo acierta el nivel de
+        activación (alta: enojo, miedo, alegría y sorpresa; baja: neutral, calma, tristeza y asco) en el
+        96.0\pct{} de los clips, y el 65.9\pct{} de sus 167 errores queda dentro del mismo grupo: sabe
+        \emph{cuánta} energía hay, pero confunde \emph{si es agradable o no}. \emph{Contexto}: la energía se
+        ve en la señal; la valencia depende de pistas más sutiles y las frases neutras no ayudan.
+  \item \textbf{Lo aprendido depende del corpus.} En SAVEE la accuracy cae a $\approx$50\pct. \emph{Contexto}:
+        24 actores, dos frases, un idioma y emoción actuada. El 88\pct{} vale para RAVDESS, no para cualquier
+        voz.
+\end{enumerate}
+
+\subsection*{Limitaciones y a qué se deben}
+\begin{table}[H]
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.34\linewidth}L@{}}
+\toprule
+Limitación & Causa \\
+\midrule
+Generaliza poco a otro corpus & Pocos hablantes, voz actuada, 2 frases y un acento: el modelo aprende el
+  ``estilo RAVDESS'' \\
+Confusión de valencia (neutral, calma y tristeza; tristeza y miedo) & Mismo nivel de energía; las pistas de
+  agrado o desagrado son sutiles y las frases no aportan contexto \\
+La mejor cifra necesita audio de la persona & La normalización transductiva usa sus 60 clips; con 2 clips la
+  referencia es ruidosa y sesga hacia neutral \\
+Varianza entre folds de 3 a 8 puntos & Hay actores atípicos y cada fold tiene solo 4 personas de prueba \\
+Búsqueda de la red ruidosa & Solo 4 actores (240 clips) de validación: el error de estimación supera las
+  diferencias entre configuraciones \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{Sugerencias}
+\begin{enumerate}
+  \item Entrenar con varios corpus (RAVDESS, SAVEE, CREMA-D), evaluando por hablante y por corpus.
+  \item Incorporar la calibración con unos 16 clips del hablante como paso del sistema.
+  \item Hacer un ajuste fino parcial de WavLM Large (últimas capas) con GPU.
+  \item Agregar rasgos de valencia: calidad de voz (jitter, shimmer, relación armónico-ruido) y
+        microprosodia.
+  \item Combinar modelos con errores distintos (descriptores y WavLM).
+\end{enumerate}
+
+% =====================================================================
+\section{Preguntas probables y cómo responderlas}
+\begin{description}[style=nextline,leftmargin=0pt,font=\bfseries]
+  \item[¿Por qué no usaron una red más grande o un transformer entrenado desde cero?] Con 24 hablantes, más
+    parámetros es más memorización: la CNN de 656 mil parámetros llegó a 100\pct{} en entrenamiento y a
+    39\pct{} en prueba. Lo que faltaba era conocimiento de muchas voces, y eso lo da WavLM preentrenado.
+  \item[¿Cómo eligieron los hiperparámetros?] Nada a mano ni con la prueba. Cada valor se eligió con
+    validación interna por actor (\texttt{GroupKFold(5)}) dentro de cada fold, sobre rejillas con un rango
+    justificado: $\gamma$ alrededor de $1/d$, el estándar con datos escalados, y $C$ en varios órdenes de
+    magnitud. En la red, cada parámetro de la configuración a priori tiene una justificación, y esa
+    configuración compitió contra Optuna.
+  \item[¿Por qué el AUC es tan alto si la accuracy no lo es?] El AUC mide si la clase correcta queda por
+    encima de las demás; la accuracy, si queda primera. Un modelo puede ordenar bien y aun así perder el primer
+    lugar contra una emoción vecina.
+  \item[¿La normalización no es trampa?] No usa etiquetas de emoción, solo audio de la persona; es como
+    calibrar un micrófono. Por eso reportamos también la cifra sin normalizar (82.8\pct) y cuánto audio hace
+    falta (unos 16 clips).
+  \item[¿Por qué 88.4\,\% y no 89.0\,\%, si las capas ponderadas dan más?] Porque 88.4\pct{} es el
+    procedimiento fijado de antemano. Las capas ponderadas no ganan de forma consistente (4 de 6 folds), y
+    elegir el máximo después de ver la prueba inflaría el resultado.
+  \item[¿Por qué la diapositiva 13 dice 88.7\,\% y la 14 dice 88.4\,\%?] La 13 compara los tres escenarios
+    sobre los mismos 1392 clips (sin los 48 de calibración); la 14 usa los 1440.
+  \item[¿Sirvió la aumentación?] Poco, alrededor de un punto: el ruido y el cambio de tono crean copias del
+    mismo hablante, no voces nuevas, y el problema era la falta de voces.
+\end{description}
+
+% =====================================================================
+\clearpage
+\section{Guion de las diapositivas 18 a 25}
+Duración sugerida: unos 8 minutos en total, alrededor de un minuto por diapositiva. El texto del recuadro
+es para decirse en voz alta; las notas de abajo son apoyo por si preguntan.
+
+\subsection*{Diapositiva 18 · Comparación de todos los modelos \hfill \normalfont\small $\approx$1 min}
+\diapo{18}
+\begin{guion}
+``Aquí están todos los modelos que entrenamos, evaluados exactamente igual: siempre con actores que el modelo
+no vio y con los mismos seis folds. Los colores agrupan tres familias. En gris, los modelos sobre rasgos
+clásicos y la CNN de la referencia; en verde, nuestra red sobre la secuencia; en azul, los modelos con WavLM.
+
+Lo primero que se ve es que hay tres escalones claros. La CNN de Kaggle queda abajo, con 39\pct. Los modelos
+clásicos y nuestra red quedan entre 50 y 62\pct. Y todos los modelos con WavLM están por encima de 82\pct.
+Dentro de cada familia las diferencias son pequeñas: lo que separa a los escalones no es el clasificador, sino
+la representación del audio y la normalización por hablante.
+
+Arriba aparecen las capas ponderadas con 89\pct, pero nuestro modelo principal es la selección anidada con
+88.4\pct, porque es el procedimiento que fijamos antes de ver la prueba; las capas ponderadas empatan con él.''
+\end{guion}
+\begin{cuidado}
+\small Si la versión proyectada todavía dice ``AUC nan'': esos dos modelos vienen de la búsqueda original, que no
+guardó probabilidades, así que no tienen AUC. La figura ya está corregida.
+\end{cuidado}
+
+\clearpage
+\subsection*{Diapositiva 19 · Cuánto aportó cada decisión \hfill \normalfont\small $\approx$1 min}
+\diapo{19}
+\begin{guion}
+``Esta gráfica resume el proyecto en cinco pasos, todos medidos con los mismos folds.
+
+Partimos de la CNN de la referencia: 39\pct. Solo con cambiar el vector aplanado por 289 descriptores que
+resumen el clip y usar una SVM, subimos 12 puntos, a 51.6\pct. Normalizar por hablante, es decir, medir cada
+rasgo respecto a la voz habitual de esa persona, agrega casi 9 puntos más. El salto más grande, de 22 puntos,
+viene de usar WavLM, un modelo que ya escuchó miles de voces: llegamos a 82.8\pct{} sin normalizar. Y
+combinando WavLM con la normalización llegamos a 88.4\pct, siete veces el azar.
+
+El mensaje es que las mejoras grandes vinieron de entender los datos —que el hablante pesa más que la emoción
+y que faltaban voces—, no de afinar hiperparámetros.''
+\end{guion}
+
+\clearpage
+\subsection*{Diapositiva 20 · Dónde se equivoca cada modelo \hfill \normalfont\small $\approx$1 min}
+\diapo{20}
+\begin{guion}
+``Estas son las matrices de confusión: cada fila es la emoción real y cada columna, la predicha, en
+porcentaje. Una diagonal fuerte significa aciertos.
+
+A la izquierda, la SVM base. Neutral se acierta apenas 28\pct{} de las veces: se confunde con tristeza
+(29\pct) y con calma (20\pct). La tristeza también se reparte entre calma, alegría y miedo.
+
+A la derecha, el mejor modelo: la diagonal está entre 80 y 95\pct{} para todas las emociones. Asco llega a
+95\pct, y enojo y sorpresa a 91\pct. Lo que queda fuera de la diagonal tiene un patrón claro: son confusiones
+entre emociones de baja energía, como neutral con calma y tristeza, o tristeza con calma. Las emociones de alta
+activación, como el enojo, son las que mejor se reconocen.''
+\end{guion}
+
+\clearpage
+\subsection*{Diapositiva 21 · Recall por clase y curvas ROC \hfill \normalfont\small $\approx$1 min}
+\diapo{21}
+\begin{guion}
+``A la izquierda, el recall por emoción, es decir, qué porcentaje de cada emoción se reconoce. Todas mejoran
+respecto a la SVM base, y las mayores ganancias están justo donde la base era peor: neutral y tristeza.
+
+A la derecha, las curvas ROC uno contra el resto del mejor modelo. Todas las clases tienen un AUC entre 0.967
+y 0.996; la más baja es tristeza, la emoción más confundida.
+
+Aquí conviene explicar la diferencia entre AUC y accuracy. El AUC mide si la emoción correcta queda por encima
+de las demás; la accuracy exige que quede en primer lugar. La SVM base tenía un AUC razonable, 0.864, pero solo
+51.6\pct{} de accuracy: ordenaba bien, pero perdía el primer lugar contra emociones de energía parecida. El
+mejor modelo sube el AUC a 0.987 y, sobre todo, gana ese primer lugar.''
+\end{guion}
+
+\clearpage
+\subsection*{Diapositiva 22 · Ejemplo 1 (éxito): quitar la identidad del hablante \hfill \normalfont\small $\approx$1 min}
+\diapo{22}
+\begin{guion}
+``Ahora un caso concreto. Es un clip neutral del actor 19, un hombre. A la izquierda está su espectrograma; a
+la derecha, las probabilidades del mejor modelo.
+
+El modelo base, con descriptores, dijo alegría, y a la emoción correcta solo le daba 14\pct. WavLM sin
+normalizar dijo tristeza. Con la normalización por hablante, el modelo dice neutral con 98.6\pct.
+
+¿Qué pasó? La manera de hablar ``neutral'' de este actor se parecía a otras emociones \emph{de otros actores}:
+quizá habla naturalmente con más energía o con un tono más variable. Cuando el modelo compara el clip con la
+voz habitual de esta misma persona, deja de parecer otra emoción. Es exactamente lo que vimos en el EDA: el
+hablante pesa más que la emoción, y quitarlo es lo que permite acertar.''
+\end{guion}
+\begin{nota}
+\small Si preguntan por qué las probabilidades vienen de una regresión logística: es la variante del mejor modelo que
+da probabilidades calibradas, y su accuracy (88.0\pct) es prácticamente la misma que la de la selección completa
+(88.4\pct).
+\end{nota}
+
+\clearpage
+\subsection*{Diapositiva 23 · Ejemplo 2 (área de mejora): misma activación, distinta valencia \hfill \normalfont\small $\approx$1 min}
+\diapo{23}
+\begin{guion}
+``Ahora un error, porque también nos dice mucho. Es un clip de tristeza del actor 11. El mejor modelo duda
+entre calma, con 50\pct, y tristeza, con 41\pct, y se queda con calma.
+
+Calma y tristeza tienen poca energía y un tono bajo: en la dimensión de activación son casi iguales. Lo que
+las distingue es la valencia, si la emoción es agradable o desagradable, y esas pistas acústicas son mucho más
+sutiles. Además, la frase es ``Kids are talking by the door'': su contenido es neutro y no ayuda a
+desempatar.
+
+Curiosamente, aquí el modelo sin normalizar sí acertaba. Ningún modelo es mejor en todos los casos, y eso
+sugiere que combinar modelos con errores distintos podría ayudar. Este tipo de error, entre emociones de igual
+activación, es el que más queda por resolver.''
+\end{guion}
+
+\clearpage
+\subsection*{Diapositiva 24 · Discusión: decisiones de diseño y éxitos \hfill \normalfont\small $\approx$1.5 min}
+\diapo{24}
+\begin{guion}
+``Para cerrar, las decisiones de diseño y su justificación. Cada una responde a algo que vimos en los datos.
+
+Es \textbf{clasificación} porque las emociones son categorías sin orden. Evaluamos \textbf{por actor y con
+selección anidada} porque el EDA mostró que el hablante es el confusor principal; así evitamos la fuga y no
+elegimos nada con la prueba. \textbf{Normalizamos por hablante} porque los rasgos identificaban al actor con
+95\pct{} de exactitud, y normalizar mejoró todos los modelos en los seis folds. Cambiamos la CNN por una
+\textbf{Conv1D con BiLSTM} porque el vector aplanado no tenía eje temporal: con la entrada corregida pasamos
+de 39 a 53\pct. Usamos \textbf{WavLM congelado} porque aporta lo que aprendió de miles de voces, y ajustarlo
+con 24 hablantes sobreajustaría. Promediamos \textbf{solo sobre la voz} porque la mitad del clip es silencio.
+Y la \textbf{capa, el modelo y el clasificador} los eligió la validación interna; nada se fijó a mano.
+
+¿A qué se deben los éxitos? A cuatro cosas: traer conocimiento externo, quitar la identidad del hablante, usar
+solo los tramos con voz y una metodología en la que cada mejora se confirma fold por fold.''
+\end{guion}
+\begin{nota}
+\small Si preguntan por qué un clasificador simple y no algo más complejo: tenemos unos 1000 ejemplos para 1024--2048
+dimensiones, y LogReg, SVM y MLP quedan casi iguales (88.0, 87.8 y 86.3\pct). La información ya está en la
+representación.
+\end{nota}
+
+\clearpage
+\subsection*{Diapositiva 25 · Limitaciones, conclusiones y sugerencias \hfill \normalfont\small $\approx$1.5 min}
+\diapo{25}
+\begin{guion}
+``Las \textbf{limitaciones}. Primero, el corpus: 24 actores, voz actuada, dos frases y un solo idioma. Cuando
+probamos el modelo en otro corpus, SAVEE, sin reentrenarlo, la accuracy bajó de 85 a 50\pct: cambian el
+acento, el micrófono, las frases y la forma de actuar, así que lo aprendido depende del corpus. Segundo, la
+valencia: el modelo acierta el nivel de activación en el 96\pct{} de los clips, y dos de cada tres errores son
+entre emociones con la misma energía, porque las pistas de agrado o desagrado son más sutiles. Tercero, la
+mejor cifra necesita audio sin etiquetar de la persona: con unos 16 clips ya conviene normalizar, y con un
+clip aislado el resultado honesto es 82.8\pct. Y hay variación de 3 a 8 puntos entre folds porque algunos
+actores son atípicos.
+
+Las \textbf{conclusiones}: es un problema de clasificación que medimos siempre con personas nuevas; la CNN de
+la referencia fallaba por su entrada; la normalización por hablante es la mejora más general; y nuestro mejor
+modelo, WavLM con todo elegido por validación interna, llega a 88.4\pct{} con AUC de 0.987. Lo que queda por
+resolver es la valencia.
+
+Como \textbf{sugerencias}: entrenar con varios corpus para generalizar; incorporar la calibración de unos 16
+clips como parte del sistema; ajustar parcialmente WavLM con GPU; agregar rasgos de calidad de voz para la
+valencia; y combinar modelos con errores distintos. Gracias.''
+\end{guion}
+
+\end{document}
