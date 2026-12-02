@@ -490,3 +490,89 @@ Suavizado de etiquetas & 0.1 & evita confianza excesiva con clases parecidas \\
 \newcommand{\ecSaveeNormAuc}{0.889}
 \newcommand{\ecSaveeNormFone}{0.503}
 \newcommand{\ecSaveeNormSd}{7.6}
+% --- apéndice
+\newcommand{\tablaArqCnn}{%
+Entrada (vector plano) & $1\times2376$ & -- \\
+Bloque 1: Conv1D(64, $k=5$), ReLU, BN, MaxPool & $64\times1188$ & 512 \\
+Bloque 2: Conv1D(64, $k=5$), ReLU, BN, MaxPool, Dropout & $64\times594$ & 20\,672 \\
+Bloque 3: Conv1D(32, $k=5$), ReLU, BN, MaxPool & $32\times297$ & 10\,336 \\
+Bloque 4: Conv1D(32, $k=3$), ReLU, BN, MaxPool, Dropout & $32\times149$ & 3\,168 \\
+Bloque 5: Conv1D(16, $k=3$), ReLU, BN, MaxPool, Dropout & $16\times75$ & 1\,584 \\
+Aplanado & $1200$ & -- \\
+Densa 512, ReLU, BN & $512$ & 615\,936 \\
+Densa de salida (softmax) & $8$ & 4\,104 \\
+}
+\newcommand{\tablaArqCrnn}{%
+Entrada (22 canales $\times$ 108 cuadros) & $22\times108$ & -- \\
+Conv1D(64, $k=5$), BN, ReLU, Dropout 0.2 & $64\times108$ & 7\,232 \\
+Conv1D(64, $k=5$), BN, ReLU, MaxPool 2 & $64\times54$ & 20\,672 \\
+BiLSTM (64 por dirección) & $54\times128$ & 66\,560 \\
+Media y máximo en el tiempo & $256$ & -- \\
+Dropout 0.3, lineal de salida (softmax) & $8$ & 2\,056 \\
+}
+\newcommand{\nParamCnn}{656\,312}
+\newcommand{\fracDensaCnn}{94}
+\newcommand{\nParamCrnnTotal}{96\,520}
+\newcommand{\tablaPorFold}{%
+SVM, 289 descriptores & 61.7 & 56.2 & 47.5 & 47.5 & 50.8 & 45.8 & 51.6 \\
+SVM, 289 descr. + norm. & 67.1 & 63.7 & 53.8 & 66.2 & 55.8 & 55.0 & 60.3 \\
+Conv1D+BiLSTM & 54.2 & 57.9 & 52.1 & 50.0 & 50.4 & 53.3 & 53.0 \\
+Conv1D+BiLSTM + norm. & 65.0 & 65.8 & 59.2 & 58.8 & 58.3 & 65.8 & 62.2 \\
+WavLM, selección & 89.6 & 90.8 & 83.3 & 77.1 & 77.1 & 79.2 & 82.8 \\
+WavLM, selección, calibración & 85.8 & 86.2 & 85.3 & 80.6 & 69.8 & 75.4 & 80.5 \\
+WavLM, selección + norm. & 92.9 & 95.4 & 87.1 & 85.8 & 81.2 & 87.9 & 88.4 \\
+WavLM, capas ponderadas + norm. & 90.8 & 93.8 & 92.9 & 85.8 & 83.3 & 87.5 & 89.0 \\
+}
+\newcommand{\tablaFamilias}{%
+Base+, todo el clip, media & 75.7 & 72.5 & 83.1 \\
+Base+, todo el clip, media+desv. & 77.6 & 72.0 & 84.0 \\
+Base+, solo voz, media & 78.3 & 75.1 & 85.8 \\
+Base+, solo voz, media+desv. & 79.4 & 75.4 & 85.4 \\
+Large, todo el clip, media & 80.3 & 77.5 & 86.7 \\
+Large, todo el clip, media+desv. & 81.1 & 78.7 & 87.4 \\
+Large, solo voz, media & 82.5 & 79.6 & 87.9 \\
+Large, solo voz, media+desv. & 82.4 & 79.4 & 87.7 \\
+\midrule
+Representación elegida + LogReg & 82.6 & 79.8 & 88.0 \\
+Representación elegida + SVM & 82.7 & 81.0 & 87.8 \\
+Representación elegida + MLP & 81.0 & 78.4 & 86.3 \\
+Promedio Base+ y Large (LogReg) & 82.8 & 80.0 & 88.5 \\
+\textbf{Selección completa (etapas 1 y 2)} & 82.8 & 80.5 & 88.4 \\
+}
+\newcommand{\tablaAblacionRed}{%
+sin & sí & a priori & 53.0 $\pm$ 2.9 & 0.504 & 0.867 \\
+sin & no & a priori & 52.4 $\pm$ 5.8 & 0.484 & 0.868 \\
+transductiva & sí & a priori & 62.2 $\pm$ 3.7 & 0.613 & 0.916 \\
+transductiva & no & a priori & 61.2 $\pm$ 5.1 & 0.591 & 0.908 \\
+transductiva & sí & Optuna & 60.3 $\pm$ 3.2 & 0.591 & 0.908 \\
+}
+\newcommand{\tablaOptunaPruebas}{%
+1 & 7 & 5 & 56.7 & 58.8 & 65.0 & 61.3 \\
+2 & 7 & 5 & 63.7 & 65.8 & 65.8 & 63.3 \\
+3 & 7 & 5 & 70.8 & 71.2 & 59.2 & 55.8 \\
+4 & 7 & 5 & 62.1 & 66.2 & 58.8 & 57.9 \\
+5 & 6 & 6 & 60.0 & 67.9 & 58.3 & 59.2 \\
+6 & 9 & 3 & 64.2 & 74.6 & 65.8 & 64.2 \\
+}
+\newcommand{\tablaCalibracion}{%
+2 & 70.9 $\pm$ 3.3 & 21.0 $\pm$ 7.9 & 82.9 \\
+4 & 79.0 $\pm$ 5.0 & 74.7 $\pm$ 2.7 & 83.0 \\
+8 & 83.7 $\pm$ 5.1 & 83.8 $\pm$ 5.1 & 82.8 \\
+16 & 86.0 $\pm$ 5.6 & 86.4 $\pm$ 5.2 & 83.1 \\
+30 & 87.2 $\pm$ 5.7 & 87.6 $\pm$ 5.2 & 83.0 \\
+60 & 87.7 $\pm$ 4.9 & 88.3 $\pm$ 5.1 & 82.8 \\
+}
+\newcommand{\tablaCapasPonderadas}{%
+1 & 0.0001 & 52 & 81.9 & 86.7 & 0.0001 & 53 & 89.0 & 90.8 \\
+2 & 0.0001 & 31 & 80.1 & 92.1 & 0.0001 & 50 & 87.0 & 93.8 \\
+3 & 0.0001 & 22 & 81.6 & 82.9 & 0.0001 & 33 & 87.1 & 92.9 \\
+4 & 0.0001 & 50 & 83.9 & 78.3 & 0.0001 & 22 & 88.2 & 85.8 \\
+5 & 0.1 & 53 & 83.8 & 79.6 & 0.0001 & 22 & 90.3 & 83.3 \\
+6 & 0.1 & 38 & 82.8 & 80.8 & 0.0001 & 15 & 89.2 & 87.5 \\
+}
+\newcommand{\tablaEntreCorpus}{%
+sin normalizar & RAVDESS (6 folds por actor) & 84.9 & 0.847 & 0.985 & por fold \\
+sin normalizar & SAVEE (sin reentrenar) & 50.0 & 0.469 & 0.869 & capa 12, $C=0.1$ \\
+transductiva & RAVDESS (6 folds por actor) & 89.8 & 0.894 & 0.991 & por fold \\
+transductiva & SAVEE (sin reentrenar) & 50.2 & 0.503 & 0.889 & capa 11, $C=0.1$ \\
+}

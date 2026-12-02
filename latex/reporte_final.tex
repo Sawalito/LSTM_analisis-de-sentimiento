@@ -8,6 +8,7 @@
 \usepackage[margin=2.4cm]{geometry}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{float}
 \usepackage{caption}
 \usepackage{enumitem}
@@ -19,6 +20,7 @@
 \graphicspath{{figures/}}
 \captionsetup{font=small,labelfont=bf}
 \setlist{itemsep=2pt}
+\setlength{\emergencystretch}{3em}
 \definecolor{acento}{HTML}{1C5CAB}
 \hypersetup{colorlinks=true,linkcolor=acento,urlcolor=acento,citecolor=acento}
 \pagestyle{fancy}
@@ -107,6 +109,8 @@ solo lectura.
 
 % =====================================================================
 \section{Metodología}
+Los parámetros de extracción, las arquitecturas capa por capa, los espacios de búsqueda completos y los
+resultados por fold están en los apéndices~\ref{ap:rasgos} a~\ref{ap:entorno}.
 
 \subsection{Protocolo de evaluación}
 Se usan 6 folds externos de 4 actores consecutivos (1--4, \dots, 21--24); cada actor aparece en prueba una
@@ -163,7 +167,7 @@ como primera prueba.
 
 \begin{table}[H]
   \centering\small
-  \begin{tabular}{@{}lcp{0.5\linewidth}@{}}
+  \begin{tabular}{@{}lcp{0.48\linewidth}@{}}
     \toprule
     Hiperparámetro & Valor & Justificación \\
     \midrule
@@ -188,7 +192,7 @@ entrenamiento para 768--2048 dimensiones.
   \centering\small
   \begin{tabular}{@{}lrrrrr@{}}
     \toprule
-    Modelo & Accuracy (\%) & F1 & AUC & Top-2 (\%) & Gana a SVM \\
+    Modelo & Acc. (\%) & F1 & AUC & Top-2 (\%) & Gana a SVM \\
     \midrule
     \tablaModelos
     \bottomrule
@@ -460,5 +464,302 @@ provienen de \texttt{latex/resultados\_final.tex}.
   \item F.~Pedregosa \emph{et al.} (2011). Scikit-learn. \emph{JMLR} 12.
   \item B.~McFee \emph{et al.} (2015). librosa. \emph{Proc.\ SciPy}.
 \end{itemize}
+
+% =====================================================================
+\clearpage
+\appendix
+\section*{Apéndices}
+\addcontentsline{toc}{section}{Apéndices}
+Detalles que el cuerpo del reporte resume. Todas las tablas numéricas se generan con
+\texttt{scripts/figuras\_final.py} a partir de \texttt{resultados\_final/}; las arquitecturas se calculan
+instanciando las redes con PyTorch.
+
+\section{Extracción de rasgos}\label{ap:rasgos}
+\paragraph{Lectura del audio.} Para los rasgos clásicos y la red, cada WAV se remuestrea a 22\,050\,Hz en
+mono y se toma una ventana fija de 2.5\,s que empieza en 0.6\,s (relleno con ceros si el clip es más corto);
+así se omite casi todo el silencio inicial (\silInicio\,s en promedio según el EDA). Ventana de análisis de
+2048 muestras (92.9\,ms) y salto de 512 (23.2\,ms), lo que da 108 cuadros. Para WavLM, el audio completo se
+remuestrea a 16\,kHz, como exige el modelo.
+
+\paragraph{Vector plano y secuencia (2376 valores).} Por cuadro: tasa de cruces por cero, energía RMS y 20
+MFCC, es decir, $22\times108$. La CNN de la referencia los recibe concatenados; la Conv1D+BiLSTM los recibe
+como 22 canales en el tiempo.
+
+\paragraph{Aumentación (solo en entrenamiento).} Cada clip tiene tres versiones: original; con ruido
+gaussiano de amplitud $0.035\cdot u\cdot\max|y|$ con $u\sim U(0,1)$; y desplazada $+0.7$ semitonos y con
+ruido. La validación y la prueba usan solo la versión original.
+
+\paragraph{289 descriptores por clip.} Media y desviación en el tiempo de cada rasgo por cuadro, más tres
+estadísticos de tono:
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}
+  \toprule
+  Rasgo por cuadro & Dimensiones & Valores (media y desv.) \\
+  \midrule
+  MFCC (de un espectrograma mel) & 40 & 80 \\
+  $\Delta$ MFCC y $\Delta^2$ MFCC & 80 & 160 \\
+  Energía RMS y cruces por cero & 2 & 4 \\
+  Contraste espectral (7 bandas) & 7 & 14 \\
+  Croma (12 clases de tono) & 12 & 24 \\
+  Centroide y rolloff espectral & 2 & 4 \\
+  log-F0: media, desviación y rango p10--p90 & -- & 3 \\
+  \midrule
+  Total & & 289 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+La F0 se estima por autocorrelación en 60--500\,Hz, sobre los cuadros con energía mayor al 1\,\% de la
+máxima y con pico de autocorrelación mayor que 0.3 (cuadros sonoros); se usa su logaritmo para que las
+diferencias sean relativas (un semitono pesa lo mismo en voces graves y agudas).
+
+\paragraph{WavLM.} Se guardan los estados ocultos de todas las capas (incluida la salida convolucional,
+capa 0): 13 en Base+ y 25 en Large, a 50 cuadros por segundo. La máscara de voz se obtiene con
+\texttt{librosa.effects.split} (umbral de 30\,dB, el del EDA) y se lleva a la resolución de WavLM. Por clip y
+capa se guardan cuatro resúmenes: media y desviación sobre todos los cuadros o solo sobre los cuadros con
+voz.
+
+\section{Arquitecturas capa por capa}\label{ap:arquitecturas}
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}llr@{}}
+    \toprule
+    Capa & Salida & Parámetros \\
+    \midrule
+    \tablaArqCnn
+    \midrule
+    Total & & \nParamCnn \\
+    \bottomrule
+  \end{tabular}
+  \caption{CNN de la referencia con el ancho elegido por su búsqueda (64, 64, 32, 32, 16). La capa densa
+  concentra el \fracDensaCnn\,\% de los parámetros. Los MaxPool tienen paso 2. Como la convolución recorre
+  el vector aplanado, sus ``vecinos'' mezclan ZCR, RMS y coeficientes MFCC de cuadros distintos.}
+\end{table}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}llr@{}}
+    \toprule
+    Capa & Salida & Parámetros \\
+    \midrule
+    \tablaArqCrnn
+    \midrule
+    Total & & \nParamCrnnTotal \\
+    \bottomrule
+  \end{tabular}
+  \caption{Conv1D+BiLSTM con la configuración a priori (salidas: canales $\times$ cuadros, o cuadros $\times$
+  rasgos después de la LSTM). Tiene 7 veces menos parámetros que la CNN y ninguna capa densa grande.}
+\end{table}
+
+\paragraph{Capas ponderadas.} Entrada: las 25 capas de WavLM Large ($25\times1024$, media sobre la voz),
+estandarizadas por capa y dimensión con el entrenamiento. Salida: $\mathrm{softmax}(a)^\top X$, seguida de
+dropout 0.2 y una capa lineal de 1024 a 8. Se aprenden solo 25 pesos de capa y 8200 parámetros lineales.
+
+\section{Entrenamiento y espacios de búsqueda}\label{ap:busqueda}
+En todos los casos, la búsqueda ocurre dentro de cada fold externo y nunca ve a los 4 actores de prueba.
+\begin{table}[H]
+  \centering\footnotesize
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}p{0.47\linewidth}>{\raggedright\arraybackslash}p{0.30\linewidth}@{}}
+    \toprule
+    Modelo & Espacio de búsqueda & Validación y entrenamiento \\
+    \midrule
+    LogReg, 289 descr. & $C\in\{10^{-4},10^{-3},10^{-2},10^{-1},1\}$ & GroupKFold(5) por actor;
+      estandarización dentro del pipeline \\
+    SVM-RBF, 289 descr. & $C\in\{1,3,10,30\}$, $\gamma\in\{10^{-4},3\cdot10^{-4},10^{-3},3\cdot10^{-3}\}$ &
+      igual; accuracy con \texttt{predict}, AUC con \texttt{decision\_function} \\
+    CNN de la referencia & búsqueda aleatoria: lr $10^{U(-3.7,-2.7)}$, weight decay $10^{U(-4,-1.5)}$, ancho
+      $(64,64,32,32,16)$, el doble o el cuádruple, suavizado $\in\{0,0.1\}$, lote $\in\{32,64\}$ &
+      4 actores de validación; 2 configuraciones por fold, 15 épocas y paciencia 8 (presupuesto de la
+      búsqueda original); AdamW + OneCycle \\
+    Conv1D+BiLSTM & Optuna TPE, 12 pruebas por fold (la a priori es la primera): lr $[3\cdot10^{-4},
+      3\cdot10^{-3}]$ log, wd $[10^{-4},10^{-1}]$ log, filtros y LSTM $\in\{32,64,128\}$, dropout
+      $[0.1,0.5]$, máscara $\in\{0,8,16,24\}$, suavizado $\in\{0,0.1\}$; poda MedianPruner (4 pruebas
+      de arranque, 10 épocas de calentamiento) & 4 actores de validación al azar (semilla fija por fold);
+      AdamW + OneCycle, hasta 40 épocas, paciencia 10, lote 64; promedio de 2 semillas en prueba \\
+    WavLM, etapa 1 & 2 modelos $\times$ 4 poolings $\times$ todas las capas (13 o 25), cada una con LogReg y
+      $C\in\{10^{-3},10^{-2},10^{-1}\}$ & GroupKFold(5) por actor sobre los 20 actores \\
+    WavLM, etapa 2 & LogReg $C\in\{10^{-3},3\cdot10^{-3},\dots,1\}$ (7 valores); SVM-RBF
+      $C\in\{1,3,10,30\}$, $\gamma\in\{0.3,1,3\}/d$; MLP de una capa con $\{128,256\}$ unidades y
+      $\alpha\in\{10^{-4},\dots,10^{-1}\}$ (paro temprano interno) & mismas particiones; se reentrena
+      con los 20 actores \\
+    Capas ponderadas & weight decay $\in\{10^{-4},10^{-3},10^{-2},10^{-1}\}$ y épocas de 1 a 60 (la mejor
+      época de la curva interna promedio) & GroupKFold(5); AdamW, lr $10^{-3}$, lote 64 \\
+    Entre corpus & capa (25) $\times$ $C\in\{10^{-3},10^{-2},10^{-1}\}$ & GroupKFold(6) sobre los 24 actores
+      de RAVDESS; SAVEE no interviene \\
+    \bottomrule
+  \end{tabular}
+  \caption{Espacios de búsqueda y procedimiento de entrenamiento de cada modelo.}
+\end{table}
+
+\section{Normalización por hablante: fórmulas exactas}\label{ap:normalizacion}
+Para el actor $a$ con conjunto de clips de referencia $R_a$, cada dimensión se transforma así:
+\begin{align*}
+  \text{transductiva:}\quad & \tilde{x} = \frac{x-\mu(R_a)}{\sigma(R_a)+10^{-6}}, && R_a = \text{sus 60 clips};\\
+  \text{calibración:}\quad & \tilde{x} = x-\mu(R_a), && R_a = \text{2 clips neutrales (repetición 1)};\\
+  \text{pocos clips:}\quad & \tilde{x} = x-\mu(R_a)\ \ \text{o}\ \ \frac{x-\mu(R_a)}{\sigma(R_a)+10^{-6}},
+      && R_a = n \text{ clips al azar, sin etiquetas}.
+\end{align*}
+En la Conv1D+BiLSTM, el z-score transductivo se calcula por actor y por canal, promediando sobre clips,
+versiones aumentadas y cuadros, de modo que no se altera la forma temporal. Después de normalizar por
+hablante, todos los modelos aplican además un escalado global ajustado solo con el entrenamiento. Ningún
+paso usa etiquetas de emoción.
+
+\section{Resultados detallados}\label{ap:resultados}
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}lrrrrrrr@{}}
+    \toprule
+    Modelo & 1--4 & 5--8 & 9--12 & 13--16 & 17--20 & 21--24 & Media \\
+    \midrule
+    \tablaPorFold
+    \bottomrule
+  \end{tabular}
+  \caption{Accuracy (\%) en cada fold externo; el encabezado indica los actores de prueba. Los folds 4 y 5
+  son los más difíciles para los modelos con WavLM.}
+\end{table}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Representación (WavLM) & Sin normalizar & Calibración & Transductiva \\
+    \midrule
+    \tablaFamilias
+    \bottomrule
+  \end{tabular}
+  \caption{Accuracy (\%) de cada familia de la etapa 1 (con su mejor capa y $C$ elegidos dentro del fold) y de
+  cada clasificador de la etapa 2. En los tres regímenes, Large supera a Base+ y el pooling sobre voz supera al
+  de todo el clip; los clasificadores de la etapa 2 difieren entre 1 y 3 puntos y el MLP queda debajo. En calibración, los 48
+  clips de referencia no se puntúan.}
+\end{table}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}cllllll@{}}
+    \toprule
+    Fold & Modelo & Pooling & Capa & Clasificador & Hiperparámetros & Interna (\%) \\
+    \midrule
+    \multicolumn{7}{@{}l}{\emph{Sin normalizar}} \\
+    \tablaEleccionesNinguna
+    \midrule
+    \multicolumn{7}{@{}l}{\emph{Calibración con 2 clips neutrales}} \\
+    \tablaEleccionesCalibracion
+    \bottomrule
+  \end{tabular}
+  \caption{Elecciones de la validación interna en los otros dos regímenes (el transductivo está en el
+  cuerpo). En los 18 folds se elige WavLM Large, pooling sobre voz y una capa entre la 7 y la 12.}
+\end{table}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}lllrrr@{}}
+    \toprule
+    Normalización & Aumentación & Hiperparámetros & Accuracy (\%) & F1 & AUC \\
+    \midrule
+    \tablaAblacionRed
+    \bottomrule
+  \end{tabular}
+  \caption{Ablación de la Conv1D+BiLSTM. Normalizar aporta unos 9 puntos; la aumentación, alrededor de uno.}
+\end{table}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}crrrrrr@{}}
+    \toprule
+    & & & \multicolumn{2}{c}{Validación (\%)} & \multicolumn{2}{c}{Prueba (\%)} \\
+    \cmidrule(lr){4-5}\cmidrule(l){6-7}
+    Fold & Completas & Podadas & A priori & Mejor & A priori & Optuna \\
+    \midrule
+    \tablaOptunaPruebas
+    \bottomrule
+  \end{tabular}
+  \caption{Búsqueda de Optuna por fold. En validación, la mejor prueba siempre supera a la configuración a
+  priori (hasta por 10 puntos), pero en prueba la configuración de Optuna queda por debajo en 5 de 6 folds.
+  Con 4 actores de validación, la búsqueda se ajusta al ruido de la validación.}
+\end{table}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}rrrr@{}}
+    \toprule
+    Clips $n$ & Restar media (\%) & z-score (\%) & Sin normalizar, mismos clips (\%) \\
+    \midrule
+    \tablaCalibracion
+    \bottomrule
+  \end{tabular}
+  \caption{Calibración con $n$ clips sin etiquetar por actor de prueba: media $\pm$ desviación entre folds de
+  10 repeticiones (una sola con $n=60$). Con 8 clips o más, ambas variantes superan a no normalizar.}
+\end{table}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}c rrrr rrrr@{}}
+    \toprule
+    & \multicolumn{4}{c}{Sin normalizar} & \multicolumn{4}{c}{Transductiva} \\
+    \cmidrule(lr){2-5}\cmidrule(l){6-9}
+    Fold & wd & Épocas & Interna & Prueba & wd & Épocas & Interna & Prueba \\
+    \midrule
+    \tablaCapasPonderadas
+    \bottomrule
+  \end{tabular}
+  \caption{Capas ponderadas: weight decay y número de épocas elegidos por validación interna, y accuracy (\%)
+  interna y de prueba en cada fold.}
+\end{table}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}llrrrl@{}}
+    \toprule
+    Normalización & Evaluación & Accuracy (\%) & F1 & AUC & Capa y $C$ \\
+    \midrule
+    \tablaEntreCorpus
+    \bottomrule
+  \end{tabular}
+  \caption{Prueba entre corpus con 7 clases (sin calma; azar 14.3\,\%). En SAVEE, la capa y $C$ se eligieron
+  solo con RAVDESS.}
+\end{table}
+
+\section{Análisis exploratorio complementario}\label{ap:eda}
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    Emoción & Dur. voz (s) & RMS & ZCR & Centroide (Hz) & F0 (Hz) \\
+    \midrule
+    \tablaMedianas
+    \bottomrule
+  \end{tabular}
+  \caption{Mediana de los descriptores por emoción (señal sin silencios). Enojo, miedo, sorpresa y alegría
+  tienen la mayor energía y forman el grupo de alta activación.}
+\end{table}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Descriptor & $H$ & $p$ & $\varepsilon^2$ \\
+    \midrule
+    \tablaKruskal
+    \bottomrule
+  \end{tabular}
+  \caption{Prueba de Kruskal--Wallis entre las ocho emociones. Todos los descriptores difieren entre
+  emociones, pero ninguno explica más de la mitad de la variación ($\varepsilon^2\le\kwTopEps$).}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.55\linewidth]{tsne_genero}
+  \caption{t-SNE de los descriptores coloreado por género. Los grupos corresponden al hablante y a su
+  género más que a la emoción; de ahí la evaluación por actor y la normalización por hablante.}
+\end{figure}
+
+\section{Entorno de cómputo}\label{ap:entorno}
+Todo se ejecutó en CPU: AMD Ryzen 7 6800HS (16 hilos) con 13\,GB de RAM, sin GPU. Versiones principales:
+Python 3.11, PyTorch 2.14.1 (CPU), transformers 5.24.1, scikit-learn 1.9.1, librosa 0.11.0, Optuna 5.1.0 y
+NumPy 2.4.6 (lista completa en \texttt{requirements.txt}). Tiempos aproximados: extracción de WavLM Base+
+6\,min y Large 17\,min para los 1440 clips (SAVEE, 6\,min); selección anidada sobre WavLM, unos 5\,min por
+fold y régimen; Conv1D+BiLSTM, 0.5--1\,min por fold con la configuración fija y unos 8\,min por fold con
+Optuna; capas ponderadas, alrededor de 1\,min por fold. Las semillas son fijas (42 y derivadas por fold), y
+los modelos ajustados para emociones (por ejemplo, emotion2vec o puntos de control ajustados con RAVDESS) se
+excluyeron para evitar fuga de datos.
 
 \end{document}

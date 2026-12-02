@@ -397,12 +397,151 @@ def macros(s, piv, rec, aucs, best, esc, h):
     (ROOT / "latex" / "resultados_final.tex").write_text("\n".join(L) + "\n")
 
 
+def arquitecturas():
+    """Capas, forma de salida y parámetros de la CNN de la referencia y de la Conv1D+BiLSTM, calculados con torch."""
+    import sys
+    import torch
+    from torch import nn
+    sys.path.insert(0, str(ROOT / "src"))
+    from ser_model import ConvSER
+    from experimentos_red import FIJO, N_CH, N_FR, red
+    npar = lambda *ms: sum(p.numel() for m in ms for p in m.parameters())
+    forma = lambda t: "$" + "\\times".join(str(d) for d in t.shape[1:]) + "$"
+    torch.manual_seed(0)
+    # CNN de la referencia con el ancho que eligió su búsqueda: un renglón por bloque Conv-ReLU-BN-MaxPool
+    cnn = ConvSER(2376, len(ES), (64, 64, 32, 32, 16)).eval()
+    x = torch.zeros(2, 1, 2376); f_cnn = [("Entrada (vector plano)", forma(x), 0)]
+    bloques = []
+    for m in cnn.features:
+        if isinstance(m, nn.Conv1d):
+            bloques.append([])
+        bloques[-1].append(m)
+    with torch.no_grad():
+        for i, b in enumerate(bloques, 1):
+            for m in b:
+                x = m(x)
+            c = b[0]
+            f_cnn.append((f"Bloque {i}: Conv1D({c.out_channels}, $k={c.kernel_size[0]}$), ReLU, BN, MaxPool"
+                          + (", Dropout" if any(isinstance(m, nn.Dropout) for m in b) else ""), forma(x), npar(*b)))
+        h = list(cnn.head)
+        x = h[0](x); f_cnn.append(("Aplanado", forma(x), 0))
+        x = h[3](h[2](h[1](x))); f_cnn.append(("Densa 512, ReLU, BN", forma(x), npar(*h[1:4])))
+        x = h[4](x); f_cnn.append(("Densa de salida (softmax)", forma(x), npar(h[4])))
+    densa = npar(*h[1:4]) / npar(cnn)
+    # Conv1D + BiLSTM con la configuración a priori
+    r = red(FIJO).eval()
+    x = torch.zeros(2, N_CH, N_FR); f_crnn = [("Entrada (22 canales $\\times$ 108 cuadros)", forma(x), 0)]
+    conv = list(r.conv)
+    with torch.no_grad():
+        x = nn.Sequential(*conv[:4])(x)
+        f_crnn.append((f"Conv1D({FIJO['filtros']}, $k=5$), BN, ReLU, Dropout 0.2", forma(x), npar(*conv[:4])))
+        x = nn.Sequential(*conv[4:])(x)
+        f_crnn.append((f"Conv1D({FIJO['filtros']}, $k=5$), BN, ReLU, MaxPool 2", forma(x), npar(*conv[4:])))
+        o, _ = r.rnn(x.transpose(1, 2))
+        f_crnn.append((f"BiLSTM ({FIJO['oculta']} por dirección)", forma(o), npar(r.rnn)))
+        z = torch.cat([o.mean(1), o.amax(1)], 1)
+        f_crnn.append(("Media y máximo en el tiempo", forma(z), 0))
+        f_crnn.append((f"Dropout {FIJO['drop']}, lineal de salida (softmax)", forma(r.head(z)), npar(r.head)))
+    return f_cnn, npar(cnn), densa, f_crnn, npar(r)
+
+
+
+def apendice(res, piv):
+    """Tablas del apéndice del reporte (se agregan a latex/resultados_final.tex)."""
+    pct = lambda v: f"{v*100:.1f}"
+    miles = lambda n: f"{n:,}".replace(",", "\\,")
+    L = []
+    fc, nc, densa, fr, nr = arquitecturas()
+    tabla = lambda filas: "\n".join(f"{a} & {b} & {miles(c) if c else '--'} \\\\" for a, b, c in filas)
+    L += ["\\newcommand{\\tablaArqCnn}{%\n" + tabla(fc) + "\n}", "\\newcommand{\\tablaArqCrnn}{%\n" + tabla(fr) + "\n}",
+          rf"\newcommand{{\nParamCnn}}{{{miles(nc)}}}", rf"\newcommand{{\fracDensaCnn}}{{{densa*100:.0f}}}",
+          rf"\newcommand{{\nParamCrnnTotal}}{{{miles(nr)}}}"]
+    # exactitud por fold de los modelos principales
+    por_fold = [("svm_resumen", "SVM, 289 descriptores"), ("svm_resumen_norm", "SVM, 289 descr. + norm."),
+                ("crnn_fijo", "Conv1D+BiLSTM"), ("crnn_fijo_norm", "Conv1D+BiLSTM + norm."),
+                ("seleccion_ninguna", "WavLM, selección"), ("seleccion_calibracion", "WavLM, selección, calibración"),
+                ("seleccion_transductiva", "WavLM, selección + norm."),
+                ("capas_ponderadas_transductiva", "WavLM, capas ponderadas + norm.")]
+    L.append("\\newcommand{\\tablaPorFold}{%\n" + "\n".join(
+        f"{n} & " + " & ".join(pct(piv.loc[k, m]) for k in range(1, 7)) + f" & {pct(piv[m].mean())} \\\\"
+        for m, n in por_fold if m in piv) + "\n}")
+    # etapa 1: cada familia (modelo x pooling) con regresión logística, en los tres regímenes
+    s = res.groupby("modelo").accuracy.mean()
+    regs = ["ninguna", "calibracion", "transductiva"]
+    pool = {"todo_media": "todo el clip, media", "todo_mediadesv": "todo el clip, media+desv.",
+            "voz_media": "solo voz, media", "voz_mediadesv": "solo voz, media+desv."}
+    filas = []
+    for b, nb in [("base", "Base+"), ("large", "Large")]:
+        for p, np_ in pool.items():
+            filas.append(f"{nb}, {np_} & " + " & ".join(pct(s[f'wavlm_{b}_{p}_logreg_{r}']) for r in regs) + " \\\\")
+    filas.append("\\midrule")
+    for m, n in [("wavlm_elegida_logreg", "Representación elegida + LogReg"),
+                 ("wavlm_elegida_svm", "Representación elegida + SVM"),
+                 ("wavlm_elegida_mlp", "Representación elegida + MLP"),
+                 ("wavlm_ensamble_base_large", "Promedio Base+ y Large (LogReg)"),
+                 ("seleccion", "\\textbf{Selección completa (etapas 1 y 2)}")]:
+        filas.append(f"{n} & " + " & ".join(pct(s[f'{m}_{r}']) for r in regs) + " \\\\")
+    L.append("\\newcommand{\\tablaFamilias}{%\n" + "\n".join(filas) + "\n}")
+    # ablación de la red
+    g = res.groupby("modelo").agg(acc=("accuracy", "mean"), sd=("accuracy", "std"), f1=("f1_macro", "mean"),
+                                  auc=("auc_macro", "mean"))
+    red_ = [("crnn_fijo", "sin", "sí", "a priori"), ("crnn_fijo_sin_aug", "sin", "no", "a priori"),
+            ("crnn_fijo_norm", "transductiva", "sí", "a priori"), ("crnn_fijo_norm_sin_aug", "transductiva", "no", "a priori"),
+            ("crnn_optuna_norm", "transductiva", "sí", "Optuna")]
+    L.append("\\newcommand{\\tablaAblacionRed}{%\n" + "\n".join(
+        f"{a} & {b} & {c} & {pct(g.loc[m, 'acc'])} $\\pm$ {pct(g.loc[m, 'sd'])} & {g.loc[m, 'f1']:.3f} & "
+        f"{g.loc[m, 'auc']:.3f} \\\\" for m, a, b, c in red_) + "\n}")
+    # pruebas de Optuna por fold
+    filas = []
+    for k in range(1, 7):
+        f = OUT / f"crnn_optuna_pruebas_fold{k}.csv"
+        if f.exists():
+            t = pd.read_csv(f); comp = t[t.estado == "COMPLETE"]
+            filas.append(f"{k} & {len(comp)} & {(t.estado == 'PRUNED').sum()} & {pct(t.valor.iloc[0])} & "
+                         f"{pct(comp.valor.max())} & {pct(piv.loc[k, 'crnn_fijo_norm'])} & {pct(piv.loc[k, 'crnn_optuna_norm'])} \\\\")
+    L.append("\\newcommand{\\tablaOptunaPruebas}{%\n" + "\n".join(filas) + "\n}")
+    # calibración con pocos clips, completa
+    f = OUT / "calibracion_pocos_clips.csv"
+    if f.exists():
+        d = pd.read_csv(f)
+        r = d.groupby(["estadistico", "n", "fold"])[["acc", "acc_sin_normalizar"]].mean().groupby(["estadistico", "n"]).mean()
+        sd = d.groupby(["estadistico", "n", "fold"]).acc.mean().groupby(["estadistico", "n"]).std()
+        L.append("\\newcommand{\\tablaCalibracion}{%\n" + "\n".join(
+            f"{n} & {pct(r.loc[('media', n), 'acc'])} $\\pm$ {pct(sd[('media', n)])} & "
+            f"{pct(r.loc[('z', n), 'acc'])} $\\pm$ {pct(sd[('z', n)])} & {pct(r.loc[('media', n), 'acc_sin_normalizar'])} \\\\"
+            for n in sorted(d.n.unique())) + "\n}")
+    # capas ponderadas: elecciones por fold
+    cp = res[res.modelo.str.startswith("capas_ponderadas")].copy()
+    if len(cp):
+        filas = []
+        for k in range(1, 7):
+            celdas = []
+            for reg in ["ninguna", "transductiva"]:
+                r = cp[(cp.modelo == f"capas_ponderadas_{reg}") & (cp.fold == k)].iloc[0]
+                p = json.loads(r.params)
+                celdas.append(f"{p['wd']:g} & {p['epocas']} & {pct(p['cv'])} & {pct(r.accuracy)}")
+            filas.append(f"{k} & " + " & ".join(celdas) + " \\\\")
+        L.append("\\newcommand{\\tablaCapasPonderadas}{%\n" + "\n".join(filas) + "\n}")
+    # entre corpus, completa
+    f = OUT / "entre_corpus.csv"
+    if f.exists():
+        e = pd.read_csv(f)
+        L.append("\\newcommand{\\tablaEntreCorpus}{%\n" + "\n".join(
+            f"{'sin normalizar' if r.regimen == 'ninguna' else 'transductiva'} & {r.evaluacion} & {pct(r.accuracy)} & "
+            f"{r.f1_macro:.3f} & {r.auc_macro:.3f} & "
+            + ("por fold" if np.isnan(r.capa) else f"capa {int(r.capa)}, $C={r.C:g}$") + " \\\\" for r in e.itertuples())
+            + "\n}")
+    return L
+
+
 def main():
     res, s, piv = resultados()
     best = "seleccion_transductiva"
     h = curva_cnn(); escalera(s); comparacion(s); curvas_capas()
     rec = confusion_recall(best); aucs = roc(best); esc = escenarios()
     macros(s, piv, rec, aucs, best, esc, h)
+    tex = ROOT / "latex" / "resultados_final.tex"
+    tex.write_text(tex.read_text() + "% --- apéndice\n" + "\n".join(apendice(res, piv)) + "\n")
     print(s.sort_values("acc", ascending=False).round(3).to_string())
     print(esc.round(3).to_string())
 
