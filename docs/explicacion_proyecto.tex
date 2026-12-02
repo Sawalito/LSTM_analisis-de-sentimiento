@@ -60,6 +60,7 @@ Guía para preparar la presentación final. Contiene:
   \item La revisión de \texttt{presentacion\_final\_resumida.pdf} contra los puntos que pide la entrega.
   \item El proyecto explicado paso a paso: datos, protocolo y normalización.
   \item Cada modelo con sus decisiones de diseño, y por qué a la SVM le va bien.
+  \item Por qué se eligió cada arquitectura y cómo se buscaron sus parámetros.
   \item Los ejemplos concretos.
   \item Las conclusiones importantes con su contexto, las limitaciones con su causa y las sugerencias.
   \item Preguntas probables con su respuesta.
@@ -475,6 +476,260 @@ Top-2 & 96.7\pct & 93.4\pct \\
   \caption{Aporte de cada decisión, con los mismos 6 folds en todos los pasos: 39.2\pct{} $\to$ 51.6\pct{}
   (+12.4) $\to$ 60.3\pct{} (+8.7) $\to$ 82.8\pct{} (+22.6) $\to$ 88.4\pct{} (+5.6).}
 \end{figure}
+
+% =====================================================================
+\section{Por qué esta arquitectura y cómo se buscaron los parámetros}\label{sec:busqueda}
+Esta sección responde dos preguntas para cada modelo: \textbf{por qué tiene la forma que tiene} (y qué
+alternativas se descartaron) y \textbf{cómo se eligieron sus valores}, sin elegir nada a mano ni con la
+prueba.
+
+\subsection{Tres restricciones que guiaron todas las decisiones}
+\begin{enumerate}
+  \item \textbf{Pocos datos.} Son 1440 clips de 24 personas, y en cada fold se entrena con unos 1200 clips de 20
+        actores (unos 960 si se separan 4 para validar la red). Con tan pocos ejemplos, el riesgo principal es
+        \emph{memorizar}. Por eso se prefirieron modelos de capacidad controlada, con regularización explícita
+        y pocos parámetros libres.
+  \item \textbf{El hablante es el principal confusor.} El EDA y la prueba de identidad (95--100\pct{} de
+        acierto al adivinar al actor) mostraron que los rasgos codifican más a la persona que a la emoción.
+        Por eso toda validación agrupa por actor y se probó la normalización por hablante.
+  \item \textbf{Sin GPU.} Todo corrió en CPU. Esto descarta ajustar fino modelos de cientos de millones de
+        parámetros, y explica por qué WavLM se usa congelado.
+\end{enumerate}
+
+\subsection{Cómo se buscan los parámetros: el procedimiento común}
+\begin{nota}
+\small
+Para \textbf{cada uno} de los 6 folds externos, y usando solo los 20 actores de entrenamiento:
+\begin{enumerate}[leftmargin=1.4em]
+  \item \textbf{Espacio de búsqueda.} Se define antes de ver resultados, alrededor de un valor estándar y
+        abarcando órdenes de magnitud en escala logarítmica, porque la regularización y la tasa de aprendizaje
+        actúan de forma multiplicativa.
+  \item \textbf{Puntaje de cada candidato.} Es la accuracy promedio en la validación interna:
+        \texttt{GroupKFold(5)} por actor, con 4 actores nuevos en cada partición (en la red, 4 actores de
+        validación fijos por fold).
+  \item \textbf{Regla de decisión.} Gana el candidato con mejor puntaje interno, sin ajustes manuales
+        posteriores.
+  \item \textbf{Prueba.} Se reentrena con los 20 actores y se mide \textbf{una sola vez} en los 4 de prueba.
+\end{enumerate}
+Como cada fold repite la búsqueda, los valores elegidos pueden cambiar entre folds. Que \emph{no} cambien
+mucho es una señal de que la elección es real y no suerte.
+\end{nota}
+
+\paragraph{Por qué validar por actor y no al azar.} Si los 4 actores de validación también aparecieran en
+entrenamiento, la búsqueda premiaría a los modelos que reconocen voces, justo el atajo que queremos evitar.
+Así, la validación imita el caso real: una persona nueva.
+
+\paragraph{Por qué no buscar más fino.} Con unos 240 clips por partición de validación, la accuracy tiene
+un error estándar de $\sqrt{0.6\cdot0.4/240}\approx3$ puntos. Distinguir configuraciones que difieren en
+menos que eso no tiene sentido, y la experiencia con Optuna lo confirmó (sección~\ref{sec:optuna}).
+
+\subsection{Regresión logística y SVM sobre 289 descriptores}
+\paragraph{Por qué estos modelos.} Son los clasificadores estándar para un vector de tamaño fijo con
+pocos ejemplos. Su optimización es convexa (una única solución), tienen uno o dos hiperparámetros y su
+capacidad se controla directamente con la regularización. La LogReg representa la frontera lineal, y la SVM
+con kernel RBF permite una frontera curva. Comparar ambas dice si hace falta no linealidad (casi no hace
+falta: 51.1 contra 51.6\pct).
+
+\paragraph{Por qué el kernel RBF y no otro.} Es el kernel no lineal de uso general con un solo parámetro de
+forma ($\gamma$). El caso lineal ya lo cubre la LogReg; un kernel polinomial agrega grado y coeficiente, más
+parámetros para los mismos datos.
+
+\paragraph{Cómo se buscó.} Búsqueda exhaustiva en rejilla (\texttt{GridSearchCV}) con \texttt{GroupKFold(5)}
+por actor. Antes de clasificar, cada rasgo se estandariza con el entrenamiento.
+\begin{table}[H]
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.13\linewidth}p{0.27\linewidth}Lp{0.17\linewidth}@{}}
+\toprule
+Parámetro & Valores probados & Por qué ese rango & Qué se eligió \\
+\midrule
+$C$ (LogReg) & $10^{-4},10^{-3},10^{-2},10^{-1},1$ & Cinco órdenes de magnitud: desde un modelo casi constante
+  hasta casi sin regularizar & $10^{-2}$ en 5 de 6 folds \\
+$C$ (SVM) & 1, 3, 10, 30 & Pasos de $\approx\times3$ alrededor del valor por omisión ($C=1$) hacia menos
+  regularización & 3 en 5 de 6 folds \\
+$\gamma$ (SVM) & $10^{-4},3\cdot10^{-4},10^{-3},3\cdot10^{-3}$ & Arranca en $1/289\approx3.5\cdot10^{-3}$, el
+  valor estándar con datos estandarizados, y baja un orden de magnitud hacia fronteras más suaves &
+  $10^{-3}$ en 5 de 6 folds \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\textbf{Lectura}: la validación eligió mucha regularización y un $\gamma$ menor al estándar. Con pocos datos
+gana la frontera suave, coherente con la restricción 1.
+
+\subsection{CNN de la referencia}
+\paragraph{Por qué se conservó.} No es un diseño nuestro: es la línea base de Kaggle, y se mantuvo tal cual
+para medir cuánto mejoran las demás decisiones. Su búsqueda fue deliberadamente modesta.
+
+\paragraph{Cómo se buscó.} Búsqueda aleatoria sobre la tasa de aprendizaje, $10^{U(-3.7,-2.7)}$ (entre
+$2\cdot10^{-4}$ y $2\cdot10^{-3}$); el weight decay, $10^{U(-4,-1.5)}$; el suavizado de etiquetas, $\{0, 0.1\}$; y el
+lote, $\{32, 64\}$. El código admite tres anchos de red (64--16, el doble y el cuádruple), pero por
+presupuesto de cómputo (CPU, 55 minutos) la corrida final usó solo el más pequeño, $(64,64,32,32,16)$, con 2
+configuraciones por fold, 15 épocas, paciencia 8 y 4 actores de validación. Es una búsqueda limitada, y
+así lo reportamos. Aun así, la curva de entrenamiento muestra que el problema no era de ajuste: llega a
+100\pct{} en entrenamiento y no pasa de 43\pct{} en validación. Ni siquiera supera a una LogReg sobre el mismo
+vector (39.2 contra 45.1\pct). Por eso se reemplazó por una arquitectura con la entrada bien formada, en
+lugar de buscar más.
+
+\subsection{Conv1D + BiLSTM}\label{sec:optuna}
+\textbf{Por qué esta arquitectura.} Se construyó para corregir, uno por uno, los problemas de la CNN:
+\begin{table}[H]
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.27\linewidth}LL@{}}
+\toprule
+Componente & Por qué & Alternativa descartada \\
+\midrule
+Entrada $22\times108$ (canales $\times$ tiempo) & La convolución debe recorrer el \emph{tiempo}; cada canal es
+  un rasgo (ZCR, RMS, MFCC) & El vector aplanado de la CNN, donde los vecinos no son instantes contiguos \\
+2 capas Conv1D, kernel 5 & Cada filtro ve $\approx$115\,ms (una sílaba). Dos capas ven $\approx$210\,ms
+  (sílaba y transición), y la LSTM se encarga del contexto largo & Más capas convolucionales: más
+  parámetros sin necesidad, porque la LSTM ya cubre la frase \\
+64 filtros & Capacidad moderada para $\approx$960 clips de entrenamiento & 512 filtros como la referencia:
+  invita a memorizar \\
+MaxPool 2 & Reduce la secuencia de 108 a 54 pasos; la LSTM es más rápida y más estable & Sin reducción:
+  secuencias largas y más costo \\
+BiLSTM de 64 por dirección & La emoción vive en la prosodia de la frase completa; leer en ambas
+  direcciones da a cada instante contexto de antes y después & Transformer: necesita muchos más datos.
+  GRU: equivalente en la práctica; se eligió LSTM por ser el estándar \\
+Media + máximo en el tiempo & Resumen insensible a dónde empieza la voz; la media capta el tono general y
+  el máximo, el momento más intenso & Último estado de la LSTM: depende de cómo termina el clip (silencio) \\
+Una capa lineal de salida & Sin capa densa grande, que era el 94\pct{} de la CNN y su vía para memorizar &
+  Densa de 512 como la referencia \\
+Time masking, suavizado, AdamW, paro temprano & Regularización en cuatro frentes: datos, etiquetas, pesos y
+  duración del entrenamiento & Regularizar poco: la CNN mostró que con estos datos la red memoriza \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage\paragraph{Cómo se buscaron los parámetros: dos pasos.}
+\begin{enumerate}
+  \item \textbf{Configuración a priori}, fijada con un argumento por parámetro \emph{antes} de ver
+        cualquier resultado de prueba:
+        \begin{itemize}
+          \item lr $2\cdot10^{-3}$ con OneCycle: un valor habitual con AdamW en redes pequeñas;
+          \item weight decay $10^{-2}$: regularización fuerte, porque hay pocos hablantes;
+          \item 64 filtros y 64 unidades;
+          \item dropout 0.3: en medio del rango usual de 0.2 a 0.5;
+          \item máscara de 16 cuadros: unos 370\,ms, menos que una palabra;
+          \item suavizado 0.1.
+        \end{itemize}
+  \item \textbf{Optuna anidado}, para verificar si la búsqueda automática mejora la
+        configuración a priori. En cada fold:
+        \begin{itemize}
+          \item \emph{Muestreador TPE} (búsqueda bayesiana). Separa las pruebas pasadas en buenas y malas, y
+                propone valores parecidos a los buenos; con 12 pruebas explora mejor que una rejilla de 7
+                dimensiones.
+          \item La \emph{configuración a priori se encola como la primera prueba}, de modo que la búsqueda
+                solo la reemplaza si encuentra algo mejor en validación.
+          \item \emph{Poda} con MedianPruner: tras 4 pruebas completas, una prueba que en la época 10 o
+                después va por debajo de la mediana de las anteriores se detiene, para ahorrar cómputo.
+          \item \emph{Validación}: 4 actores elegidos al azar con semilla fija por fold, distintos de los de
+                prueba. El paro temprano usa los mismos actores.
+          \item El modelo final se entrena con la configuración ganadora y se \emph{promedian 2 semillas},
+                para que el resultado no dependa de una inicialización.
+        \end{itemize}
+\end{enumerate}
+
+\begin{table}[H]
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.18\linewidth}p{0.2\linewidth}L@{}}
+\toprule
+Parámetro & Espacio de Optuna & Por qué ese rango \\
+\midrule
+Tasa de aprendizaje & $[3\cdot10^{-4},\,3\cdot10^{-3}]$, log & Un orden de magnitud alrededor de los valores
+  habituales para el pico de OneCycle con AdamW \\
+Weight decay & $[10^{-4},\,10^{-1}]$, log & De casi sin regularizar a muy regularizado \\
+Filtros conv. & $\{32, 64, 128\}$ & Mitad, igual y doble de la capacidad a priori \\
+Unidades LSTM & $\{32, 64, 128\}$ & Ídem para la parte recurrente \\
+Dropout de salida & $[0.1,\,0.5]$ & Rango usual de dropout \\
+Máscara temporal & $\{0, 8, 16, 24\}$ cuadros & Desde sin SpecAugment hasta $\approx$560\,ms; el 0 permite
+  comprobar si la máscara sirve \\
+Suavizado & $\{0,\,0.1\}$ & Con o sin suavizado de etiquetas \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Qué se aprendió de la búsqueda.} La configuración ganadora cambió mucho entre folds. En
+validación siempre superó a la a priori (hasta por 10 puntos), pero en prueba quedó por debajo en 5 de 6
+folds: 60.3 contra 62.2\pct. Con 4 actores de validación, la diferencia entre configuraciones es menor que
+el ruido, así que la búsqueda premia la suerte. Lo único estable fue usar \emph{time masking}, elegido en 5
+de 6 folds. Por eso reportamos ambas versiones y concluimos que los hiperparámetros no son el cuello de
+botella de la red.
+
+\subsection{WavLM + clasificador}
+\textbf{Por qué esta arquitectura.}\par
+\begin{table}[H]
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.22\linewidth}LL@{}}
+\toprule
+Componente & Por qué & Alternativa descartada \\
+\midrule
+WavLM preentrenado sin etiquetas & Aporta conocimiento de miles de hablantes, lo que 24 actores no dan; no vio
+  RAVDESS & Modelos ya ajustados para emociones (emotion2vec, ``-ravdess''): riesgo de que hayan visto el
+  corpus, es decir, fuga \\
+Congelado & Con 24 hablantes, ajustar 95--300 millones de parámetros sobreajustaría; además no hay GPU &
+  Ajuste fino completo o parcial (queda como sugerencia) \\
+Un vector por capa (media en el tiempo) & Una dimensión fija por clip permite usar clasificadores simples y
+  bien regularizados & Pooling con atención: agrega parámetros que aprender con pocos datos \\
+Media solo sobre la voz & El 50\pct{} de silencio diluye el promedio & Todo el clip (se probó y perdió) \\
+Clasificador lineal o RBF & $\approx$1000 ejemplos para 1024--2048 dimensiones & Redes profundas encima de
+  WavLM \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Cómo se buscó: selección en dos etapas.} Probar todas las combinaciones de representación y
+clasificador a la vez sería muy costoso. Hay 152 representaciones posibles: $2$ modelos $\times$ $4$
+poolings $\times$ (13 o 25) capas. Por eso se separa en dos etapas, ambas con \texttt{GroupKFold(5)} por
+actor:
+\begin{enumerate}
+  \item \textbf{Etapa 1, representación.} Cada una de las 152 representaciones se puntúa con un clasificador
+        barato y estable: una LogReg con $C\in\{10^{-3},10^{-2},10^{-1}\}$, quedándose con su mejor $C$. Son
+        $152\times3\times5=2280$ ajustes por fold. Usar el mismo clasificador para todas hace justa la
+        comparación.
+  \item \textbf{Etapa 2, clasificador.} Sobre la representación ganadora se prueban 27 candidatos:
+        \begin{itemize}
+          \item LogReg con 7 valores de $C$ entre $10^{-3}$ y 1;
+          \item SVM-RBF con $C\in\{1,3,10,30\}$ y $\gamma\in\{0.3,1,3\}/d$, alrededor de $1/d$, el valor
+                estándar para $d$ dimensiones estandarizadas;
+          \item MLP de una capa con 128 o 256 neuronas y $\alpha\in\{10^{-4},\dots,10^{-1}\}$, con paro
+                temprano interno.
+        \end{itemize}
+\end{enumerate}
+\textbf{Qué se eligió y qué significa}: en los 18 de 18 folds ganaron Large, el pooling sobre voz y una capa
+de la 7 a la 12. En la etapa 2 alternaron LogReg y SVM, siempre con el $\gamma$ más pequeño. Que
+la elección sea tan estable valida el diseño, y que gane una frontera casi lineal confirma que la información
+ya está en la representación.
+
+\subsection{Capas ponderadas}
+\paragraph{Por qué.} Es la técnica estándar del benchmark SUPERB. En vez de elegir \emph{una} capa, aprende
+cuánto pesa cada una ($\mathrm{softmax}$ de 25 pesos) junto con un clasificador lineal. Sirve para verificar si
+elegir una sola capa deja información sobre la mesa.
+
+\paragraph{Cómo se buscó.} Se probaron cuatro valores de weight decay, $\{10^{-4},10^{-3},10^{-2},10^{-1}\}$,
+y para cada uno se registró la accuracy interna \emph{en cada época} (1 a 60) con \texttt{GroupKFold(5)}.
+Se eligió la pareja de weight decay y época con la mejor curva promedio, y se reentrenó con los 20 actores
+durante ese número de épocas. Lo demás quedó fijo: lr $10^{-3}$, lote 64 y dropout 0.2. Resultado: un empate
+con la selección de una capa. Los pesos aprendidos se concentraron en las capas intermedias, la misma
+zona que había elegido la validación.
+
+\subsection{Resumen: método de búsqueda por modelo}
+\begin{table}[H]
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.2\linewidth}p{0.25\linewidth}p{0.2\linewidth}L@{}}
+\toprule
+Modelo & Método & Validación & Qué eligió \\
+\midrule
+LogReg & Rejilla (5 valores) & GroupKFold(5) & $C=10^{-2}$ \\
+SVM-RBF & Rejilla ($4\times4$) & GroupKFold(5) & $C=3$, $\gamma=10^{-3}$ \\
+CNN referencia & Aleatoria (2 por fold, ancho fijo) & 4 actores & lr $\approx10^{-3}$; memoriza igual \\
+Conv1D+BiLSTM & A priori + Optuna TPE (12 pruebas, poda) & 4 actores & Variable; no supera a la a
+  priori \\
+WavLM & Dos etapas: 152 representaciones, luego 27 clasificadores & GroupKFold(5) & Large, voz, capas 7--12;
+  LogReg o SVM \\
+Capas ponderadas & Rejilla de weight decay $\times$ curva por época & GroupKFold(5) & Pesos en capas
+  intermedias \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 % =====================================================================
 \section{Ejemplos concretos}
